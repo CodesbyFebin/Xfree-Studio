@@ -8,7 +8,7 @@
 ## Verified in this checkout
 
 - PR #9 is open and GitHub reports it mergeable against the then-current `main`.
-- GitHub Actions frontend, Rust, and guard checks passed for the preceding PR revision; the npm test entrypoint update is being checked on the latest push.
+- GitHub Actions frontend, Rust, and guard checks passed on the latest PR revision at the time of this audit snapshot. Consult PR #9 for checks after subsequent pushes.
 - Frontend `npm ci && npm run build` passed on 2026-11-29 after the SEO copy refresh; the build prerendered the homepage, 19 content pages, and the Studio entry.
 - `npm test` passed 9/9 Firestore Emulator rules tests locally.
 - Firestore Emulator rules suite passed 9/9 tests, including owner-only Trust Gate history and denied edits.

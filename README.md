@@ -17,6 +17,11 @@ Xfree Studio turns a short product idea into an MVP build brief. The web app use
 
 Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+. The first local request may require enabling Chrome's Prompt API and downloading the model. Configure the Firebase project before expecting runtime AI responses. See [Firebase setup](docs/FIREBASE-SETUP.md) and the [Devpost submission/demo draft](docs/HACKATHON-SUBMISSION.md).
 
+## Project readiness
+
+- [Implementation build plan](docs/IMPLEMENTATION-BUILD-PLAN.md) — phased path from repository checks to a verified Devpost submission.
+- [Repository audit](AUDIT.md) — what this branch verifies and what still needs live evidence.
+
 ## Local development
 
 Requires Rust toolchain and Node.js 22+.

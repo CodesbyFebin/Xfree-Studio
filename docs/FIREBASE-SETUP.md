@@ -11,7 +11,7 @@ The Firebase CLI project alias is configured to `xfree-studio`. This does **not*
 6. Copy `frontend/.env.firebase.example` to `frontend/.env.local`, filling in the Firebase web config and App Check site key. Never put private service-account or reCAPTCHA secret keys in the browser.
 7. Sign in to the CLI: `npx -y firebase-tools@latest login`. Provision AI Logic for the project: `npx -y firebase-tools@latest init ailogic`.
 8. Deploy the checked-in owner-only Firestore rules and indexes: `npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project xfree-studio`.
-9. Build with `cd frontend && npm install && npm run build && cd ..`.
+9. Build with `cd frontend && npm ci && npm run build && cd ..`.
 10. `npx -y firebase-tools@latest deploy --only hosting --project xfree-studio` (only if Firebase Hosting is the intended host).
 
 ## Local Auth and Firestore emulators
@@ -23,7 +23,7 @@ The Firebase CLI project alias is configured to `xfree-studio`. This does **not*
 
 ## Hybrid inference demo
 
-The assistant uses Firebase AI Logic with `PREFER_ON_DEVICE`; it reports whether each response came from Chrome's local Gemini Nano model or the Firebase cloud fallback. `Device` and `Cloud` modes let a judge compare the paths directly. Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+; the Chrome Prompt API/model may need to be enabled and downloaded before the first local response. See Google's [hybrid web setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
+The assistant uses Firebase AI Logic with a privacy router and prompt-level cloud consent. Prompts default to `LOCAL_ONLY`; Hybrid can prefer on-device and fall back to cloud only after consent. Device-only mode does not fall back. Successful responses show the SDK-reported inference source and routing trace. Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+; the Chrome Prompt API/model may need to be enabled and downloaded before the first local response. See Google's [hybrid web setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
 
 Cloud project saves now write ISO timestamp strings to match `firestore.rules`. Firebase web config and App Check site keys are public client configuration; never put service-account keys, App Check secret keys, or debug tokens in `VITE_*` variables.
 
@@ -32,7 +32,7 @@ Cloud project saves now write ISO timestamp strings to match `firestore.rules`. 
 - Test two accounts: neither can read or write the other's Firestore projects. Test anonymous denial.
 - Test sign out, local-only project save, cloud save/load, and browser preview.
 - Run CI checks and verify deployed Hosting URL. Do not expose the unauthenticated Rust API publicly.
-- Verify the AI Logic and App Check setup in the Firebase Console before recording a demo; do not claim on-device inference unless the response badge shows **GEMINI NANO · ON DEVICE**.
+- Verify the AI Logic and App Check setup in the Firebase Console, then inspect the network panel to confirm that no prompt is sent to cloud before consent; do not claim on-device inference unless the response badge shows **GEMINI NANO · ON DEVICE**.
 - The Rust API remains unauthenticated and is not used by this AI Logic flow. Do not expose it to untrusted users.
 
 ## Optional agent skills

@@ -25,7 +25,7 @@ export const SEO_PAGES: SEOPage[] = [
         'When you move to the project workspace, XFree creates an editable template locally in your browser. You can inspect its files, change the source, preview the result in an isolated frame, and export a copy. This split between AI planning and deterministic scaffolding makes it clear which part is model-generated and which part is a local starter.'
       ]},
       { title: 'Choose where an AI request runs', paragraphs: [
-        'Local-only mode requests Gemini Nano on supported Chrome desktop installations and is designed to keep the prompt on the device. Availability depends on browser and device support. Hybrid mode prefers the local model and may fall back to Firebase AI Logic in the cloud. Cloud-only mode sends the prompt to Firebase AI Logic. The interface identifies the source when a response succeeds.',
+        'Local-only mode requests Gemini Nano on supported Chrome desktop installations and is designed to keep the prompt on the device. Availability depends on browser and device support. Hybrid mode prefers the local model; cloud fallback requires explicit prompt consent. Cloud-only mode also requires explicit consent before sending the prompt to Firebase AI Logic. The interface identifies the source when a response succeeds.',
         'These are meaningful differences, so XFree explains them before a request. A failed request is reported as a failure; it is not presented as successful local or cloud inference. Firebase App Check helps protect Firebase AI Logic requests, but it is not proof of an AI agent’s identity.'
       ]},
       { title: 'Who XFree Studio is for', paragraphs: [
@@ -36,7 +36,7 @@ export const SEO_PAGES: SEOPage[] = [
     faqs: [
       { question: 'Is XFree Studio free to try?', answer: 'The public workspace can be explored without creating an account. Cloud model availability and quotas are controlled by Firebase and the configured project; local inference depends on supported browser and device availability.' },
       { question: 'Does XFree generate and run a complete application?', answer: 'Gemini creates a written project brief. The starter workspace creates editable template files locally; it does not claim the model generated or executed a production application.' },
-      { question: 'Can I use XFree Studio without sending a prompt to the cloud?', answer: 'Choose Local only. This mode requires supported on-device Gemini Nano. Hybrid mode can use Firebase cloud fallback, while Cloud mode sends requests to Firebase AI Logic.' }
+      { question: 'Can I use XFree Studio without sending a prompt to the cloud?', answer: 'Choose Local only. This mode requires supported on-device Gemini Nano. Hybrid and Cloud modes require explicit prompt-level consent before sending requests to Firebase AI Logic.' }
     ], related: ['/features/gemini-ai-studio','/features/hybrid-ai','/tools/ai-project-brief-generator','/guides/local-vs-cloud-ai']
   },
   {
@@ -60,23 +60,23 @@ export const SEO_PAGES: SEOPage[] = [
     ],
     faqs: [
       { question: 'Which Gemini model does XFree use?', answer: 'The current Firebase AI Logic configuration names gemini-3.8-flash for cloud inference. Google may update supported models and availability over time.' },
-      { question: 'Does every Gemini request run locally?', answer: 'No. Local-only requests require supported Gemini Nano availability. Hybrid may use the Firebase cloud model. Cloud-only always selects Firebase AI Logic cloud inference.' },
+      { question: 'Does every Gemini request run locally?', answer: 'No. Local-only requests require supported Gemini Nano availability. Hybrid can use Firebase cloud only after explicit prompt consent. Cloud-only also requires consent; without it, cloud is denied. ' },
       { question: 'Does App Check prove a model response is trustworthy?', answer: 'No. App Check helps protect Firebase resources from unauthorized clients. It does not prove agent identity, guarantee model accuracy, or replace human review.' }
     ], related: ['/features/xfree-studio','/features/hybrid-ai','/features/firebase-ai-logic','/tools/ai-project-brief-generator']
   },
   {
-    path: '/features/hybrid-ai', title: 'Hybrid AI: Local-First Inference with Cloud Fallback | XFree',
-    description: 'Understand XFree Studio hybrid AI: prefer Gemini Nano on supported Chrome desktops, then allow Firebase AI Logic cloud fallback when needed.',
+    path: '/features/hybrid-ai', title: 'Hybrid AI: Local-First Inference with Consented Cloud Fallback | XFree',
+    description: 'Understand XFree Studio hybrid AI: prefer Gemini Nano on supported Chrome desktops; Firebase AI Logic cloud fallback requires explicit prompt consent.',
     h1: 'Hybrid AI, with the fallback made visible', eyebrow: 'INFERENCE PILLAR · HYBRID AI',
-    answer: 'Hybrid mode in XFree Studio prefers on-device Gemini Nano and can fall back to Firebase AI Logic in the cloud when local inference is unavailable. Choose it only when cloud fallback is acceptable for your prompt.',
+    answer: 'Hybrid mode in XFree Studio prefers on-device Gemini Nano and may fall back to Firebase AI Logic when local inference is unavailable, but only after explicit prompt-level consent.',
     sections: [
       { title: 'What “hybrid AI” means here', paragraphs: [
         'A hybrid setup can route a request between a local model and a hosted model. In XFree, the preferred path is Gemini Nano on a compatible Chrome desktop, with Firebase AI Logic available as a cloud fallback. That can improve availability across devices, but it changes the privacy boundary: a fallback may send the prompt off-device.',
         'XFree’s mode disclosure explains that possibility before use. When a response succeeds, the app reads the inference-source value from Firebase AI Logic and labels the result as on-device or cloud. If the request errors or the source is missing, the interface reports failure rather than guessing.'
       ]},
       { title: 'When hybrid is a useful choice', paragraphs: [
-        'Hybrid can be useful when a person wants to prefer local processing but also wants a chance of completing the task on a device where the on-device model is not available. It is a practical option for general project-planning prompts that are appropriate to send to the cloud if fallback occurs.',
-        'For confidential content that must never leave the device, use local-only mode and confirm that the browser has the on-device model ready. If that cannot be guaranteed, do not submit the sensitive prompt. Cloud-only mode is more predictable about routing but sends the prompt to Firebase AI Logic.'
+        'Hybrid can be useful when a person wants to prefer local processing but also wants a chance of completing the task on a device where the on-device model is not available. It is a practical option for general project-planning prompts only when you explicitly consent to cloud fallback for that prompt.',
+        'For confidential content that must never leave the device, use local-only mode and confirm that the browser has the on-device model ready. If that cannot be guaranteed, do not submit the sensitive prompt. Cloud-only mode is more predictable about routing, but a prompt is sent to Firebase AI Logic only after explicit consent.'
       ]},
       { title: 'Limits and prerequisites', paragraphs: [
         'Firebase documents on-device web inference for Firebase AI Logic SDK version 12.5.0 and later on Chrome desktop version 139 or newer. Model availability can still depend on browser capability, device resources, and local setup. XFree cannot promise every request will run locally or succeed.',
@@ -84,7 +84,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]}
     ],
     faqs: [
-      { question: 'Does hybrid mode always keep my prompt local?', answer: 'No. Hybrid mode can fall back to Firebase AI Logic in the cloud. Use Local only when cloud transfer is not acceptable.' },
+      { question: 'Does hybrid mode always keep my prompt local?', answer: 'No. Hybrid mode can fall back to Firebase AI Logic only after explicit prompt-level consent. Without consent, cloud routing is denied. Use Local-only mode when cloud transfer is not acceptable.' },
       { question: 'What browsers support the local Gemini path?', answer: 'Firebase currently documents on-device web inference for Chrome on desktop, version 139 or later, with Firebase AI Logic SDK 12.5.0 or later. Actual device readiness still matters.' },
       { question: 'How can I tell whether a request used local or cloud inference?', answer: 'After a successful request, XFree displays the inference source returned by Firebase AI Logic. A failed request does not receive a success label.' }
     ], related: ['/guides/local-vs-cloud-ai','/guides/gemini-nano-vs-cloud','/features/gemini-ai-studio','/features/firebase-ai-logic']
@@ -104,13 +104,13 @@ export const SEO_PAGES: SEOPage[] = [
         'XFree provides a preparation action and progress text when the browser exposes the model capability. If preparation fails, try a supported device or choose a different mode for non-sensitive text. XFree does not promise that local inference is available on every Mac, phone, or browser.'
       ]},
       { title: 'Local mode versus hybrid mode', paragraphs: [
-        'Both modes prefer Gemini Nano. The difference is what happens if that local path cannot complete. Local-only does not use a cloud fallback. Hybrid allows Firebase AI Logic to run the request in the cloud when required. That fallback must be an acceptable outcome for the information in your prompt.',
-        'If you need the request to be cloud-hosted, select Cloud mode. XFree labels a successful response based on its actual reported inference source so that a preference is not confused with evidence of a completed path.'
+        'Both modes prefer Gemini Nano. The difference is what happens if that local path cannot complete. Local-only does not use a cloud fallback. Hybrid allows Firebase AI Logic to run the request in the cloud only after you explicitly consent for that prompt. Without consent, the cloud route is denied.',
+        'If you need the request to be cloud-hosted, select Cloud mode and explicitly consent for that prompt. XFree labels a successful response based on its actual reported inference source so that a preference is not confused with evidence of a completed path.'
       ]}
     ],
     faqs: [
       { question: 'Can I use XFree local AI on a phone?', answer: 'On-device web inference support is currently documented for Chrome desktop, not every mobile browser. The app reports when the local model cannot be prepared.' },
-      { question: 'Does local-only mode fall back to the cloud?', answer: 'No. Local-only selects on-device inference only. Hybrid is the mode that permits cloud fallback.' },
+      { question: 'Does local-only mode fall back to the cloud?', answer: 'No. Local-only selects on-device inference only. Hybrid is the mode that can permit cloud fallback after explicit prompt-level consent.' },
       { question: 'Does “local” mean my whole browser session is offline?', answer: 'No. It describes the selected inference route. Other browser features, such as loading the site or speech recognition, can have separate network and privacy behavior.' }
     ], related: ['/features/hybrid-ai','/guides/gemini-nano-vs-cloud','/privacy/how-xfree-handles-prompts','/guides/local-vs-cloud-ai']
   },
@@ -126,7 +126,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]},
       { title: 'App Check and cloud requests', paragraphs: [
         'Firebase AI Logic can use Firebase App Check to help protect model requests from unauthorized clients. XFree configures limited-use App Check tokens. This layer is useful for abuse resistance, but it does not replace authorization rules for other services and does not establish whether a caller is a human or an autonomous agent.',
-        'A cloud model request sends the prompt to Firebase AI Logic. Hybrid mode may do the same if the local model is unavailable. Use Local only when a cloud fallback is unacceptable and the device supports the local path. The user-facing disclosure states these distinctions before submission.'
+        'A cloud model request sends the prompt to Firebase AI Logic. Hybrid mode may do the same if the local model is unavailable and you explicitly consent to cloud processing. Use Local only when a cloud fallback is unacceptable and the device supports the local path. The user-facing disclosure states these distinctions, and cloud routing remains denied until the prompt-level consent control is checked.'
       ]},
       { title: 'Failure handling and operations', paragraphs: [
         'AI calls can fail because of configuration, App Check, service availability, rate limits, model overload, or network issues. XFree surfaces a request error and does not mark a failed call as a completed inference. The production project’s quotas and model availability should be checked in Firebase when diagnosing live failures.',
@@ -151,7 +151,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]},
       { title: 'Prompt for a better first draft', paragraphs: [
         'Include the person you are helping, the task they are trying to complete, the current friction, and the boundaries of a first version. For example, specify whether the project is a static web page, a browser tool, or a mobile app; mention the skill level and time limit; and say which features can wait.',
-        'Avoid adding passwords, personal identifiers, customer data, or confidential company information to a prompt unless you are authorized and comfortable with the selected inference route. Choose Local, Hybrid, or Cloud deliberately. Hybrid can send the text to Firebase AI Logic if local inference is unavailable.'
+        'Avoid adding passwords, personal identifiers, customer data, or confidential company information to a prompt unless you are authorized and comfortable with the selected inference route. Choose Local, Hybrid, or Cloud deliberately. Hybrid can send text to Firebase AI Logic only if you explicitly consent and local inference is unavailable.'
       ]},
       { title: 'Move from brief to editable starter', paragraphs: [
         'After reviewing the plan, open XFree’s project workspace and create a local starter from a description. The current starter action uses deterministic templates, not Gemini-generated code. You can inspect, edit, preview, save in the browser, and export project files.',
@@ -161,7 +161,7 @@ export const SEO_PAGES: SEOPage[] = [
     faqs: [
       { question: 'Can the AI brief generator create code?', answer: 'The Gemini brief flow returns a written plan. The separate project starter uses local templates and is not represented as LLM-generated code.' },
       { question: 'What should I include in a project prompt?', answer: 'Describe the user, the task, the main constraint, and the smallest useful outcome. Avoid sensitive information unless its use is authorized for the selected inference mode.' },
-      { question: 'Can I keep the prompt local?', answer: 'Yes, by selecting Local only when Gemini Nano is supported and ready on the device. Hybrid mode can fall back to cloud inference.' }
+      { question: 'Can I keep the prompt local?', answer: 'Yes, by selecting Local only when Gemini Nano is supported and ready on the device. Hybrid mode can fall back to cloud inference only after explicit prompt-level consent.' }
     ], related: ['/features/xfree-studio','/features/gemini-ai-studio','/tools/website-starter','/for/independent-builders']
   },
   {
@@ -180,7 +180,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]},
       { title: 'Use Gemini for planning, not hidden code claims', paragraphs: [
         'The Gemini feature in XFree generates a project brief through Firebase AI Logic. It is separate from the deterministic starter action. The AI response can help shape the page goal and implementation order, while you remain responsible for reviewing and changing the starter files.',
-        'If you use the AI brief, pick the inference mode based on the prompt’s sensitivity. Hybrid mode allows cloud fallback. Local-only requires supported Gemini Nano availability and will not fall back to cloud.'
+        'If you use the AI brief, pick the inference mode based on the prompt’s sensitivity. Hybrid mode allows cloud fallback only after explicit consent for that prompt. Local-only requires supported Gemini Nano availability and will not fall back to cloud.'
       ]}
     ],
     faqs: [
@@ -225,7 +225,7 @@ export const SEO_PAGES: SEOPage[] = [
         'Once the scope is concrete, the local starter workspace can create editable files from a template. Review the source, make changes, preview the result, and export it into your normal development environment.'
       ]},
       { title: 'Choose the right AI route for the prompt', paragraphs: [
-        'The local mode requests Gemini Nano on supported Chrome desktops and does not use a cloud fallback. Hybrid prefers local inference but may send the prompt to Firebase AI Logic if it cannot complete on-device. Cloud mode explicitly uses Firebase AI Logic.',
+        'The local mode requests Gemini Nano on supported Chrome desktops and does not use a cloud fallback. Hybrid prefers local inference but may send the prompt to Firebase AI Logic only after explicit consent if it cannot complete on-device. Cloud mode explicitly uses Firebase AI Logic.',
         'For source code or proprietary context, check whether a cloud route is permitted before using Hybrid or Cloud. For a device-only requirement, select Local and verify that the model is available. XFree labels the returned source after success.'
       ]},
       { title: 'A focused tool, not a full IDE', paragraphs: [
@@ -318,24 +318,24 @@ export const SEO_PAGES: SEOPage[] = [
     path: '/guides/local-vs-cloud-ai', title: 'Local AI vs Cloud AI: Privacy, Access and Trade-offs | XFree',
     description: 'Compare local-only, hybrid, and cloud AI modes in XFree Studio by data flow, availability, device requirements, and fallback behavior.',
     h1: 'Local AI vs cloud AI: choose by data flow', eyebrow: 'GUIDE · INFERENCE MODES',
-    answer: 'Local-only inference keeps the model request on a supported device and has no cloud fallback. Cloud inference sends the prompt to Firebase AI Logic. Hybrid prefers local processing but may use cloud fallback.',
+    answer: 'Local-only inference keeps the model request on a supported device and has no cloud fallback. Cloud inference sends the prompt to Firebase AI Logic only after explicit consent. Hybrid prefers local processing but may use cloud fallback only after explicit prompt consent.',
     sections: [
       { title: 'Local-only: a device requirement', paragraphs: [
         'Local inference can reduce the need to send prompt text to a hosted model, but it depends on a compatible browser, model availability, device resources, and successful setup. If the local model cannot run, a strict local-only experience should stop and explain the limitation.',
         'In XFree, Local only requests Gemini Nano on supported Chrome desktop installations. The browser may not be ready even if it is current. Prepare the model first for a task that depends on local inference, and do not submit a sensitive prompt if the app cannot confirm an acceptable route.'
       ]},
       { title: 'Cloud: hosted model access', paragraphs: [
-        'Cloud inference can provide access to a hosted Gemini model without local model setup. It requires network access and is subject to project configuration, quota, service availability, and provider behavior. The prompt is sent to Firebase AI Logic for processing.',
+        'Cloud inference can provide access to a hosted Gemini model without local model setup. It requires network access and is subject to project configuration, quota, service availability, and provider behavior. The prompt is sent to Firebase AI Logic for processing only after explicit consent.',
         'Cloud may be appropriate for non-sensitive tasks when the user accepts that transfer. App Check helps protect calls to Firebase AI Logic but does not change the fact that the model request is cloud-hosted.'
       ]},
       { title: 'Hybrid: local preference with a cloud path', paragraphs: [
-        'Hybrid combines the two: prefer on-device inference when it is available and allow cloud fallback when it is not. This can improve the chance a request completes across supported environments, but the fallback means a prompt may leave the device.',
-        'XFree displays the source of a successful response. The selected mode is a routing preference; the returned inference source is evidence about the completed request. For confidential content, decide whether any fallback is permitted before selecting Hybrid.'
+        'Hybrid combines the two: prefer on-device inference when available and allow cloud fallback only after explicit consent when it is not. This can improve the chance a request completes across supported environments, but the fallback means a prompt may leave the device.',
+        'XFree displays the source of a successful response. The selected mode is a routing preference; the returned inference source is evidence about the completed request. For confidential content, decide whether any fallback is permitted and explicitly consent before selecting Hybrid.'
       ]}
     ],
     faqs: [
       { question: 'Which mode is best for private data?', answer: 'Use Local only only when device-only processing is required and the local model is supported. If it is not available, do not switch to Hybrid for that sensitive prompt.' },
-      { question: 'Which mode is most reliable?', answer: 'Reliability depends on device and network conditions. Hybrid has an additional cloud path, but that path changes where the prompt may be processed.' },
+      { question: 'Which mode is most reliable?', answer: 'Reliability depends on device and network conditions. Hybrid has an additional cloud path after explicit prompt consent, which changes where the prompt may be processed.' },
       { question: 'Does local AI mean no data ever leaves my browser?', answer: 'It describes the model inference route. Other features, such as voice recognition or optional cloud sync, have separate data flows.' }
     ], related: ['/features/hybrid-ai','/features/private-local-ai','/guides/gemini-nano-vs-cloud','/privacy/how-xfree-handles-prompts']
   },
@@ -343,10 +343,10 @@ export const SEO_PAGES: SEOPage[] = [
     path: '/privacy/how-xfree-handles-prompts', title: 'How XFree Handles Prompts and Project Files',
     description: 'A practical data-flow guide for XFree Studio: local prompts, Firebase AI Logic cloud requests, browser-saved projects, exports, and optional Firestore sync.',
     h1: 'Know where your prompt and project files go', eyebrow: 'PRIVACY · DATA FLOW',
-    answer: 'XFree’s data flow depends on the feature and selected mode: local-only AI requests use the supported device model, Cloud uses Firebase AI Logic, Hybrid may use cloud fallback, and project files remain in browser storage unless exported or explicitly synced.',
+    answer: 'XFree’s data flow depends on the feature and selected mode: local-only AI requests use the supported device model, Cloud uses Firebase AI Logic, Hybrid may use cloud fallback only after explicit consent, and project files remain in browser storage unless exported or explicitly synced.',
     sections: [
       { title: 'AI prompts', paragraphs: [
-        'Local-only mode asks for on-device Gemini Nano and does not allow cloud fallback. Cloud mode sends prompt text to Firebase AI Logic. Hybrid mode prefers the local route but permits the cloud model when needed. The app labels a successful inference source returned by Firebase AI Logic.',
+        'Local-only mode asks for on-device Gemini Nano and does not allow cloud fallback. Cloud mode sends prompt text to Firebase AI Logic only after explicit prompt-level consent. Hybrid mode prefers the local route but permits the cloud model only after explicit prompt consent. The app labels a successful inference source returned by Firebase AI Logic.',
         'Browser speech recognition is a separate feature. Its processing and privacy behavior depend on the browser implementation and settings. Avoid dictating sensitive information unless you understand the browser’s handling and have permission to process it.'
       ]},
       { title: 'Project files', paragraphs: [
@@ -354,13 +354,13 @@ export const SEO_PAGES: SEOPage[] = [
         'XFree also includes optional Firebase account and project-sync features. Signing in and using cloud save sends project data to Firebase services under the configured project’s rules. Do not sync confidential data unless the account, rules, and organization’s data policy allow it.'
       ]},
       { title: 'Make an informed choice', paragraphs: [
-        'Choose Local only for an on-device requirement, Cloud for an explicitly hosted model request, or Hybrid only if a cloud fallback is acceptable. Check the status text before submitting, and review the returned source after success.',
+        'Choose Local only for an on-device requirement, Cloud for an explicitly hosted model request, or Hybrid only if a consented cloud fallback is acceptable. Check the status text before submitting, and review the returned source after success.',
         'XFree’s public demo and this page describe the app’s code paths, not a guarantee that every browser path or Firebase operation succeeds. Service errors, quota, network conditions, or browser support can prevent completion.'
       ]}
     ],
     faqs: [
       { question: 'Are project files uploaded automatically?', answer: 'No. Local starters are saved in browser storage. Cloud sync is optional and requires sign-in and an explicit save action.' },
-      { question: 'Does Hybrid send prompts to Firebase?', answer: 'It may. Hybrid permits Firebase AI Logic cloud fallback when the local path is not used or unavailable.' },
+      { question: 'Does Hybrid send prompts to Firebase?', answer: 'It may. Hybrid permits Firebase AI Logic cloud fallback when the local path is not used or unavailable, but only after explicit prompt consent.' },
       { question: 'Can I use XFree anonymously?', answer: 'You can explore the workspace without an account. Account sign-in is for optional Firebase features.' }
     ], related: ['/features/private-local-ai','/features/hybrid-ai','/tools/project-workspace','/guides/local-vs-cloud-ai']
   },
@@ -368,7 +368,7 @@ export const SEO_PAGES: SEOPage[] = [
     path: '/guides/gemini-nano-vs-cloud', title: 'Gemini Nano vs Cloud Gemini: What Changes in XFree',
     description: 'Compare Gemini Nano on-device inference with cloud Gemini in Firebase AI Logic, including browser support, fallback, privacy, and availability.',
     h1: 'Gemini Nano vs cloud Gemini in XFree Studio', eyebrow: 'GUIDE · MODEL ROUTING',
-    answer: 'Gemini Nano is the on-device path for supported Chrome desktop browsers. XFree’s cloud path uses Gemini through Firebase AI Logic. Hybrid mode can prefer Nano and fall back to the cloud model.',
+    answer: 'Gemini Nano is the on-device path for supported Chrome desktop browsers. XFree’s cloud path uses Gemini through Firebase AI Logic. Hybrid mode can prefer Nano and fall back to the cloud model only after explicit prompt consent.',
     sections: [
       { title: 'Gemini Nano on supported devices', paragraphs: [
         'The on-device path can process a supported text request using the browser’s local model. This avoids sending that particular model request to the cloud. It also depends on browser version, device resources, local model readiness, and the browser’s implementation.',
@@ -379,14 +379,14 @@ export const SEO_PAGES: SEOPage[] = [
         'XFree currently configures gemini-3.8-flash for cloud requests. Check current Firebase model documentation before changing the identifier or relying on a model’s lifecycle, feature set, or quota.'
       ]},
       { title: 'How to select a path', paragraphs: [
-        'Use Local only when the prompt must stay on the device and the browser has prepared the on-device model. Use Cloud when a hosted model is intended. Use Hybrid when you prefer local execution but accept that a fallback may transmit the prompt to Firebase AI Logic.',
+        'Use Local only when the prompt must stay on the device and the browser has prepared the on-device model. Use Cloud when a hosted model is intended. Use Hybrid when you prefer local execution and explicitly consent to a possible prompt transfer to Firebase AI Logic.',
         'After a successful request, XFree displays the inference source reported by Firebase AI Logic. A source label is a path indicator, not an assurance that the content is correct, secure, or suitable for a consequential decision.'
       ]}
     ],
     faqs: [
       { question: 'Does Gemini Nano require a download?', answer: 'The browser may need to prepare or download local model data. XFree exposes a preparation action and reports when preparation is unavailable.' },
       { question: 'Is the cloud model always newer or better?', answer: 'Model quality and capability depend on current versions and task. Do not assume one route is universally better; check model documentation and validate important answers.' },
-      { question: 'Can Hybrid run without internet?', answer: 'The on-device portion may work offline after the model and app are available, but any cloud fallback requires network access.' }
+      { question: 'Can Hybrid run without internet?', answer: 'The on-device portion may work offline after the model and app are available, but any consented cloud fallback requires network access.' }
     ], related: ['/features/hybrid-ai','/features/private-local-ai','/features/firebase-ai-logic','/guides/local-vs-cloud-ai']
   },
   {
@@ -404,7 +404,7 @@ export const SEO_PAGES: SEOPage[] = [
         'The preview sandbox limits access to the parent app, but exported code should still be reviewed before execution or deployment. The current workspace is intentionally smaller than a full IDE.'
       ]},
       { title: 'Pick an inference route that fits the data', paragraphs: [
-        'A generic feature description may be suitable for Hybrid if cloud fallback is acceptable. Proprietary source code or customer context should not go into Cloud or Hybrid unless your policy permits sending it to Firebase AI Logic. Local-only mode requires supported Gemini Nano availability.',
+        'A generic feature description may be suitable for Hybrid if you consent to cloud fallback for that prompt. Proprietary source code or customer context should not go into Cloud or Hybrid unless your policy permits sending it to Firebase AI Logic. Local-only mode requires supported Gemini Nano availability.',
         'The app shows a source label for completed inference and an error message when the request does not complete. Treat the model output as a draft, not a test result or proof that files were created.'
       ]}
     ],
@@ -429,7 +429,7 @@ export const SEO_PAGES: SEOPage[] = [
         'The in-browser builder is not a full coding environment and does not run an automated test suite. Use it as a first step, then test your work in the tools and environment required by your course.'
       ]},
       { title: 'Understand your privacy choices', paragraphs: [
-        'The AI mode matters. Local-only requests require a supported Gemini Nano browser and do not allow cloud fallback. Hybrid may send the prompt to Firebase AI Logic if the local model is unavailable. Cloud mode sends it to Firebase AI Logic.',
+        'The AI mode matters. Local-only requests require a supported Gemini Nano browser and do not allow cloud fallback. Hybrid may send the prompt to Firebase AI Logic only after explicit consent if the local model is unavailable. Cloud mode sends it to Firebase AI Logic only after explicit consent.',
         'Do not include student IDs, grades, personal contact details, or restricted course material in prompts. Ask an instructor if you are unsure what tool use is allowed.'
       ]}
     ],
@@ -454,7 +454,7 @@ export const SEO_PAGES: SEOPage[] = [
         'Use the brief to select a learning milestone. A landing page, clickable prototype, or internal tool may be enough to test one assumption before investing in a larger feature set.'
       ]},
       { title: 'Protect sensitive business information', paragraphs: [
-        'A product idea may contain confidential details, customer information, or unpublished strategy. Local-only mode is the device-only path when supported. Hybrid may fall back to cloud inference, while Cloud sends the prompt to Firebase AI Logic. Select a mode based on what your team allows.',
+        'A product idea may contain confidential details, customer information, or unpublished strategy. Local-only mode is the device-only path when supported. Hybrid may fall back to cloud inference only after explicit consent; Cloud also requires explicit consent before sending the prompt to Firebase AI Logic. Select a mode based on what your team allows.',
         'Keep project artifacts local unless you deliberately sign in and use cloud synchronization. Export your work if you need an independent copy or want to move into a version-controlled repository.'
       ]}
     ],
@@ -471,7 +471,7 @@ export const SEO_PAGES: SEOPage[] = [
     answer: 'XFree explains whether an AI request is local-only, cloud-hosted, or hybrid with possible cloud fallback, and lets creators keep template projects in browser storage until they choose to export or sync them.',
     sections: [
       { title: 'Choose the route before sharing an idea', paragraphs: [
-        'A creator’s prompt can contain unpublished work, client details, or personal information. Local-only mode requests Gemini Nano on supported Chrome desktop browsers and does not permit a Firebase cloud fallback. Hybrid mode may use the cloud if the local model cannot complete. Cloud mode sends text to Firebase AI Logic.',
+        'A creator’s prompt can contain unpublished work, client details, or personal information. Local-only mode requests Gemini Nano on supported Chrome desktop browsers and does not permit a Firebase cloud fallback. Hybrid mode may use the cloud if the local model cannot complete and the user has explicitly consented for that prompt. Cloud mode sends text to Firebase AI Logic only after explicit consent.',
         'Decide what information is safe for the chosen route. If a prompt must not leave the device, use Local only and verify the local model is ready. If the model is unavailable, stop rather than changing modes without considering the data flow.'
       ]},
       { title: 'Keep project files under your control', paragraphs: [
@@ -484,7 +484,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]}
     ],
     faqs: [
-      { question: 'Which mode should I choose for unpublished client work?', answer: 'Follow your client agreement. Local only is the device-only inference option when supported. Hybrid permits cloud fallback and should not be treated as device-only.' },
+      { question: 'Which mode should I choose for unpublished client work?', answer: 'Follow your client agreement. Local only is the device-only inference option when supported. Hybrid permits cloud fallback only after prompt-level consent and should not be treated as device-only.' },
       { question: 'Are local projects automatically uploaded?', answer: 'No. They stay in browser storage unless you explicitly export or use optional Firebase cloud sync.' },
       { question: 'Does voice input have the same privacy behavior as Gemini?', answer: 'Not necessarily. Browser speech recognition is a separate feature with behavior that can vary by browser.' }
     ], related: ['/privacy/how-xfree-handles-prompts','/features/private-local-ai','/guides/local-vs-cloud-ai','/features/xfree-studio']

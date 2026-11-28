@@ -6,7 +6,7 @@ Turn a rough software idea into a focused build brief, then scaffold, edit, and 
 
 ## Architecture
 
-- `frontend/` — React + Vite static frontend, build for `app.xfree.in`
+- `frontend/` — React + Vite static frontend; current public Firebase Hosting URL is `https://xfree-studio.web.app`
 - `backend/` — Rust workspace: Axum API, agent-task core, policy guard and deterministic tools
 - `deploy/` — container-host configuration for `api.xfree.in`, Caddy TLS
 - `docs/` — hosting architecture and implementation roadmap
@@ -16,6 +16,12 @@ Turn a rough software idea into a focused build brief, then scaffold, edit, and 
 Xfree Studio turns a short product idea into an MVP build brief. The web app uses Firebase AI Logic with an explicit privacy gate: prompts default to `LOCAL_ONLY`, and each prompt needs user consent before any cloud processing or fallback. It supports on-device-only, hybrid, and cloud-only modes, and reports the actual inference source and routing trace after successful responses. App Check protects AI Logic requests; Firebase Auth and owner-only Firestore project sync remain optional. The Know Your Agent page is a deterministic concept demo with an explainable score and optional owner-only, append-only Firestore history; its simulated signals do not establish real agent identity.
 
 Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+. The first local request may require enabling Chrome's Prompt API and downloading the model. Configure the Firebase project before expecting runtime AI responses. See [Firebase setup](docs/FIREBASE-SETUP.md) and the [Devpost submission/demo draft](docs/HACKATHON-SUBMISSION.md).
+
+## Demo
+
+- **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
+- The current implementation PR is not merged or deployed yet; the live site may not include the PR branch changes until they are reviewed and released.
+- **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
 
 ## Project readiness
 

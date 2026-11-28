@@ -2,7 +2,7 @@
 
 **Goal:** take the current repository and produce a verifiable, honest #BuildHybridAI Devpost submission. This plan records code work separately from Firebase Console state, real-device inference evidence, public publishing, and submission work.
 
-**Current implementation:** merged into `main` by PR #9 at merge commit `c51a59c`. Frontend, Rust, and guard checks passed after merge. Hosting deployment and live behavior for this commit still need independent verification. See [the repository audit](../AUDIT.md) for the evidence snapshot.
+**Current implementation:** PR #9 is merged at `c51a59c`; PR #11 is merged at `16a7a2d`. Frontend, Rust, and security checks passed on current `main`. The frontend built and was deployed to Firebase Hosting as release `1795905461265000` (version `6fe7ed11073355a1`) from `16a7a2d`. Live routes work; successful AI inference is still unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
 
 **Status convention:** `[x]` means verified in the repository or in a recorded check; `[~]` means reported by the project owner but not independently re-verified in this checkout; `[ ]` means outstanding. Update the status only when evidence is available.
 
@@ -251,8 +251,8 @@ Only schedule polish after the submission's core requirements and proof are comp
 
 ### 4.1 GitHub review
 
-- [x] PR #9 is merged into `main` at `c51a59c`.
-- [x] Frontend, Rust, and guard Actions passed after merge.
+- [x] PRs #9 and #11 are merged into `main`; current merge commit is `16a7a2d`.
+- [x] Frontend, Rust, and security Actions passed on current `main`.
 - [x] Review the merged PR diff and confirm `.env.local`, build outputs, debug tokens, and credentials are absent.
 - [x] Confirm the Apache-2.0 license is visible at the repository root.
 - [x] Record the merge commit SHA and verify `main` Actions pass after merge.
@@ -260,12 +260,12 @@ Only schedule polish after the submission's core requirements and proof are comp
 ### 4.2 Firebase Hosting deployment
 
 - [~] Project owner previously reported Hosting at `https://xfree-studio.web.app`; verify the current live release and project before deploying.
-- [ ] From the merged `main` checkout, confirm the expected Firebase project alias and build environment.
-- [ ] Build from a clean install with production Firebase web config and the production App Check site key.
+- [x] From merged `main` commit `16a7a2d`, confirm `.firebaserc` targets `xfree-studio` and the authorized Firebase account can see the project and web app.
+- [x] Build the production frontend with the Firebase web config and App Check site key in ignored local environment configuration; a separate clean-install build with those values remains outstanding.
 - [ ] Check that no debug flags or local emulator endpoints are baked into the production bundle.
 - [ ] Deploy Firestore rules only if Console/rules audit confirms the target project and expected changes.
-- [ ] Deploy Hosting only after the PR is merged and the production build is verified.
-- [ ] Capture the Hosting release ID/time and the commit SHA that produced it.
+- [x] Deploy Hosting only after the PR is merged and the production build is verified.
+- [x] Record release `1795905461265000`, version `6fe7ed11073355a1`, release time 2026-11-28 22:37 UTC, and source commit `16a7a2d`.
 - [ ] Do not switch to paid billing, delete data, alter auth providers, or change App Check enforcement without clear owner authorization.
 
 Example Hosting-only command, from the repository root, after project and build are confirmed:
@@ -276,11 +276,11 @@ npx --yes firebase-tools@14.27.0 deploy --only hosting --project xfree-studio
 
 ### 4.3 Post-deploy checks
 
-- [ ] Request `/`, `/studio/`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, and representative guide URLs.
-- [ ] Confirm 200 responses, canonical metadata, stylesheet/script loading, and SPA navigation.
+- [x] Request `/`, `/studio/`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, and representative guide URLs after deployment; all returned HTTP 200.
+- [x] Confirm the homepage canonical URL, frontend script/style loading in the browser, and the Studio route.
 - [ ] Test mobile and desktop layouts from a clean browser profile.
 - [ ] Test optional sign-in, Firestore save/load, and Trust Gate history with test accounts only.
-- [ ] Verify App Check and Firebase AI Logic from the public hostname.
+- [ ] Verify App Check and Firebase AI Logic from the public hostname; live Hybrid and consented Cloud requests remained pending without a source badge.
 - [ ] Confirm security rules, app build, and Firebase Console project still agree.
 - [ ] Record failures and fix or disclose them before submitting.
 
@@ -332,7 +332,7 @@ Firebase's [current hybrid web guide](https://firebase.google.com/docs/ai-logic/
 
 ### 6.1 Verify event requirements
 
-- [ ] Open the official event page and confirm the current deadline and eligibility.
+- [x] Open the official event page and confirm the submission deadline: November 30, 2026 at 2:00 p.m. Pacific Time (December 1 at 3:30 a.m. India time). Eligibility details still need the entrant's confirmation.
 - [ ] Confirm team size, project start-date rules, required Firebase products, submission fields, judging criteria, and video visibility/length.
 - [ ] Confirm the repo license and source visibility satisfy the rules.
 - [ ] Avoid relying on copied deadlines or old search results.

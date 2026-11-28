@@ -54,16 +54,28 @@ Open Projects, create a local starter from the brief, edit a file, and show the 
 **2:45–3:00 — Close**  
 Restate the value: a clear first step for a builder, with a visible choice about where the AI runs.
 
+## Verified readiness snapshot — 2026-11-29
+
+- **Source repository:** [CodesbyFebin/Xfree-Studio](https://github.com/CodesbyFebin/Xfree-Studio), public with Apache-2.0. PRs #9 and #11 are merged; `main` is at `16a7a2d`. GitHub verification and security workflows passed on this commit.
+- **Live demo:** [xfree-studio.web.app](https://xfree-studio.web.app). Firebase Hosting release `1795905461265000` (version `6fe7ed11073355a1`) was published on 2026-11-28 at 22:37 UTC from source commit `16a7a2d`. The home page, Studio, sitemap, robots, LLM index, privacy page, and Firebase AI page returned HTTP 200 after deployment.
+- **Build:** production build passed with the authorized project's public Firebase web configuration and App Check site key. It generated the SEO pages, sitemap, robots file, and LLM index. The bundle has a non-blocking warning for the Firebase SDK chunk size.
+- **Firebase account/project:** the Firebase CLI, using the account authorized for this project, lists active project `xfree-studio` and its registered web app. Current App Check enforcement, AI Logic model availability, quotas, and billing state have not been independently checked in Console during this submission pass.
+- **Inference evidence:** no successful inference is claimed. In the deployed app, both a harmless Hybrid request and a harmless consented Cloud request remained pending for more than a minute without a result or source badge. No local on-device run or real cloud fallback was captured.
+- **Video and entry:** no demo video has been recorded or published, and no Devpost submission has been made.
+- **Official deadline:** November 30, 2026 at 2:00 p.m. Pacific Time (December 1, 2026 at 3:30 a.m. India time), per the [official rules](https://firebasehybridaihackathon.devpost.com/rules). Recheck the event page before final submission.
+
+**Submission blockers:** diagnose the pending inference request; capture a real successful inference result/source badge from a supported environment; record and review the under-three-minute English demo; then complete the Devpost entry. Do not replace the result with a mock or claim a path that did not succeed.
+
 ## Submission readiness checklist
 
-- [ ] Complete Firebase AI Logic setup for `xfree-studio` and confirm App Check enforcement.
-- [ ] Add valid local and production Firebase config; register the production App Check provider and authorized domain.
+- [ ] Verify Firebase AI Logic setup and App Check enforcement in Firebase Console; check why live requests remain pending.
+- [x] Build with valid public Firebase web config and the production App Check site key; registered app and target project confirmed.
 - [ ] Verify the consent-off privacy boundary in the browser network panel.
 - [ ] Verify a successful on-device response and a successful consented cloud response. Verify a real fallback only if observed on an unsupported environment.
 - [ ] Verify optional Auth and Firestore sync with two accounts and confirm cross-user access is denied.
-- [ ] Run the production build and exercise the complete demo in the deployed web app.
-- [ ] Check homepage, Studio, sitemap, robots, LLM index, and representative pre-rendered pages after deployment.
-- [ ] Confirm the public GitHub repository shows the Apache-2.0 license in its About panel.
+- [x] Run the production build and deploy the frontend to Firebase Hosting; the full inference demo remains unverified.
+- [x] Check homepage, Studio, sitemap, robots, LLM index, and representative pre-rendered pages after deployment.
+- [x] Confirm the public GitHub repository shows the Apache-2.0 license and project details.
 - [ ] Upload a Public YouTube demo with English audio or subtitles, no longer than three minutes, and link it in the Devpost entry.
 - [ ] Include the public repository and hosted demo URL in the Devpost submission.
 

@@ -2,7 +2,7 @@
 
 **Goal:** take the current repository and produce a verifiable, honest #BuildHybridAI Devpost submission. This plan records code work separately from Firebase Console state, real-device inference evidence, public publishing, and submission work.
 
-**Current implementation branch:** `codex/review-hardening`, commit `8f4a9be` (PR #9). This branch is open and has not been merged. The PR checks passed for frontend, Rust, and guard jobs. See [the repository audit](../AUDIT.md) for the evidence snapshot.
+**Current implementation:** merged into `main` by PR #9 at merge commit `c51a59c`. Frontend, Rust, and guard checks passed after merge. Hosting deployment and live behavior for this commit still need independent verification. See [the repository audit](../AUDIT.md) for the evidence snapshot.
 
 **Status convention:** `[x]` means verified in the repository or in a recorded check; `[~]` means reported by the project owner but not independently re-verified in this checkout; `[ ]` means outstanding. Update the status only when evidence is available.
 
@@ -45,7 +45,7 @@ A search rank, hackathon placement, free quota, and model availability cannot be
 ### Accounts and access
 
 - [ ] Firebase/Google account with access to project `xfree-studio`.
-- [x] GitHub access to `CodesbyFebin/Xfree-Studio`; PR #9 is open.
+- [x] GitHub access to `CodesbyFebin/Xfree-Studio`; PR #9 is merged.
 - [ ] A YouTube account able to publish a Public or Unlisted video accepted by the event.
 - [ ] A Devpost account and the correct hackathon team/workspace.
 - [ ] The event's exact submission deadline, rules, video policy, and allowed project start date rechecked on its official page.
@@ -251,12 +251,11 @@ Only schedule polish after the submission's core requirements and proof are comp
 
 ### 4.1 GitHub review
 
-- [x] PR #9 is open, up to date with the current `main` merge, and mergeable.
-- [x] Frontend, Rust, and guard Actions passed on the recorded PR head.
-- [ ] Review the current PR diff and confirm `.env.local`, build outputs, debug tokens, and credentials are absent.
-- [ ] Confirm the Apache-2.0 license is visible at the repository root.
-- [ ] Merge only after the repository owner has reviewed and approved the PR.
-- [ ] Record the merge commit SHA and verify `main` Actions pass after merge.
+- [x] PR #9 is merged into `main` at `c51a59c`.
+- [x] Frontend, Rust, and guard Actions passed after merge.
+- [x] Review the merged PR diff and confirm `.env.local`, build outputs, debug tokens, and credentials are absent.
+- [x] Confirm the Apache-2.0 license is visible at the repository root.
+- [x] Record the merge commit SHA and verify `main` Actions pass after merge.
 
 ### 4.2 Firebase Hosting deployment
 

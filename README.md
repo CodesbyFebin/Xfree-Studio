@@ -20,7 +20,7 @@ Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+
 ## Demo
 
 - **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
-- The current implementation PR is not merged or deployed yet; the live site may not include the PR branch changes until they are reviewed and released.
+- PR #9 is merged into `main` (merge commit `c51a59c`). A Hosting release for this merge has not been independently confirmed; the live site may still serve an earlier build.
 - **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
 
 ## Project readiness

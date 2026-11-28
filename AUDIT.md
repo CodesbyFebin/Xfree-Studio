@@ -22,7 +22,7 @@
 ## Not independently verified in this audit
 
 - Current Firebase Console configuration, AI Logic provider/model availability, App Check enforcement, Auth providers, quotas, and billing plan.
-- A successful real on-device response, successful cloud response, or real Hybrid fallback. A live Hybrid request and a consented Cloud request remained pending for over a minute in the available browser and produced no result badge or surfaced error; neither is evidence of success.
+- A successful real on-device response, successful cloud response, or real Hybrid fallback. In the in-app browser, one Hybrid request and one consented Cloud request remained pending for about a minute; in Brave, a consented Cloud request remained pending for about 50 seconds. None produced a result badge or surfaced an error, so none is evidence of success.
 - A screen recording of the app functioning with an observed inference source.
 - Public video recording and Devpost submission.
 - Search ranking or any external award result.

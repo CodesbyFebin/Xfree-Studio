@@ -53,7 +53,7 @@ A search rank, hackathon placement, free quota, and model availability cannot be
 ### Local tools
 
 - [x] Node 22+ workflow in CI; `frontend/package-lock.json` supports `npm ci`.
-- [x] Rust toolchain with `rustfmt` and Clippy in CI.
+- [x] Rust toolchain with `rustfmt` and Clippy in CI; JDK for the Firestore Emulator.
 - [ ] Firebase CLI authenticated for the intended Google account before deployment.
 - [ ] A desktop Chrome profile meeting current Firebase AI Logic on-device requirements.
 - [ ] Enough free storage to download the on-device model and enough memory for a clean recording session.
@@ -152,13 +152,13 @@ Then from `frontend/`:
 ```sh
 npm ci
 npm run build
-npx --yes firebase-tools@14.27.0 --config ../firebase.json emulators:exec --project demo-xfree-studio-rules --only firestore "npm run test:rules"
+npm test
 ```
 
 - [x] These checks passed on commit `8f4a9be` locally and GitHub Actions reported pass on the PR head.
 - [ ] Re-run them after every code or rules change and record the new commit SHA.
 - [ ] Keep `frontend/package-lock.json` in sync with `package.json`.
-- [ ] Use `npm ci` for reproducible install. The repo currently provides `test:rules`; it does not provide a generic `npm test` script.
+- [ ] Use `npm ci` for reproducible install. `npm test` starts the pinned Firestore Emulator and runs the rules suite; `npm run test:rules` expects an emulator already running.
 - [ ] Do not claim unit, accessibility, browser, or live-provider coverage that was not run.
 
 ### 2.2 Review build artifacts

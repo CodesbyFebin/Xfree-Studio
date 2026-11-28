@@ -45,8 +45,7 @@ See `docs/ARCHITECTURE.md` and `docs/HOSTINGER.md`.
 cargo fmt --manifest-path backend/Cargo.toml --all -- --check
 cargo clippy --manifest-path backend/Cargo.toml --workspace --all-targets -- -D warnings
 cargo test --manifest-path backend/Cargo.toml --workspace
-cd frontend && npm ci && npm run build
-npx --yes firebase-tools@14.27.0 --config firebase.json emulators:exec --project demo-xfree-studio-rules --only firestore "cd frontend && npm run test:rules"
+cd frontend && npm ci && npm test && npm run build
 ```
 
 Design source: the Xfree Studio Ω blueprint and Hostinger deployment notes. Existing `CodesbyFebin/xfree` remains a separate site.

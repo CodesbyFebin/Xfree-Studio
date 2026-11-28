@@ -2,14 +2,15 @@
 
 **Snapshot:** 2026-11-29
 **Branch:** `codex/review-hardening`
-**Verified PR head:** `c62e64a` (implementation plus documentation refresh).
+**PR:** [#9](https://github.com/CodesbyFebin/Xfree-Studio/pull/9) on `codex/review-hardening`; use the PR page for the live head SHA.
 **Pull request:** [#9 — Integrate privacy-aware Studio, Trust Gate, and SEO pages](https://github.com/CodesbyFebin/Xfree-Studio/pull/9)
 
 ## Verified in this checkout
 
 - PR #9 is open and GitHub reports it mergeable against the then-current `main`.
-- GitHub Actions frontend, Rust, and guard checks passed on `c62e64a`.
+- GitHub Actions frontend, Rust, and guard checks passed for the preceding PR revision; the npm test entrypoint update is being checked on the latest push.
 - Frontend `npm ci && npm run build` passed on 2026-11-29 after the SEO copy refresh; the build prerendered the homepage, 19 content pages, and the Studio entry.
+- `npm test` passed 9/9 Firestore Emulator rules tests locally.
 - Firestore Emulator rules suite passed 9/9 tests, including owner-only Trust Gate history and denied edits.
 - Rust formatting, Clippy with warnings denied, and workspace tests passed.
 - The build brief flow uses a privacy router. Cloud requests require explicit consent; source and trace are shown after a successful response.

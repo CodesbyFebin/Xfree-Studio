@@ -18,7 +18,7 @@ The brief is powered by Firebase AI Logic. Local-only, Hybrid, and Cloud-only mo
 
 Xfree Studio is for indie builders, students, and small teams who need to turn an idea into a testable first release with a visible choice about whether a prompt may be processed in the cloud.
 
-The source currently requests `gemini-3.8-flash`. Firebase AI Logic monitoring confirms this model has returned output in earlier traces, but those traces predate the latest Hosting release. Do not claim that inference succeeded on the current deployment until its response and source are observed. The starter workspace uses local templates to create editable HTML, CSS, JavaScript, and a specification, with an in-browser preview and optional owner-only Firestore sync.
+The source configuration targets `gemini-3.5-flash-lite`, which Firebase documents as an ultra-fast, billing-not-required model. Earlier successful `gemini-3.8-flash` traces predate this model change and do not prove the new cloud model works in this project. Do not claim success until a response and source are observed. The starter workspace uses local templates to create editable HTML, CSS, JavaScript, and a specification, with an in-browser preview and optional owner-only Firestore sync.
 
 ## What changed during the hackathon
 

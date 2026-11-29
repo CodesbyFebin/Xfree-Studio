@@ -12,6 +12,8 @@ export type InferenceSource = 'on_device' | 'in_cloud';
 export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace };
 import { route, type RoutingTrace, type PrivacyLabel } from './privacy';
 
+export const FIREBASE_AI_CLOUD_MODEL = 'gemini-3.5-flash-lite';
+
 const ai = firebaseApp && firebaseAppCheckReady
   ? getAI(firebaseApp, {
       backend: new GoogleAIBackend(),
@@ -32,7 +34,7 @@ function createModel(choice: AIChoice) {
   return getGenerativeModel(ai, {
     mode: modeByChoice[choice],
     inCloudParams: {
-      model: 'gemini-3.8-flash',
+      model: FIREBASE_AI_CLOUD_MODEL,
       generationConfig: { maxOutputTokens: 700, temperature: 0.45 },
     },
     onDeviceParams: {

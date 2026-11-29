@@ -1,8 +1,8 @@
 # Xfree Studio repository audit
 
 **Checked:** 2026-11-29 (Asia/Kolkata)
-**Current source head:** `main` at `625a68a` after PR #24.
-**Current Hosting version:** `9e9c00bc47caab4d`, released 2026-11-29 18:11 IST from `625a68a`; Firestore rules were also deployed.
+**Repository head checked:** `main` at `a8b523a` (docs history through PR #26).
+**Deployed app source:** `625a68a` (PR #24), Hosting version `9e9c00bc47caab4d`, released 2026-11-29 18:11 IST; Firestore rules were also deployed.
 
 ## Implemented in the source
 
@@ -29,9 +29,9 @@
 ## Inference and deployment evidence
 
 - **Verified on deployed commit `625a68a`:** a fresh Cloud-only request with consent completed using `gemini-3.5-flash-lite`. Firebase AI Logic reported `in_cloud`, with a 2,990 ms latency. Hosting version is `9e9c00bc47caab4d`.
-- The no-consent Cloud refusal and local starter workflow were exercised on the immediately previous app release; their app logic is unchanged in `625a68a`. The Network panel was not captured; a no-request network result is not claimed. Local template creation, edit, preview, and JSON export worked while online.
-- The no-consent Cloud refusal and local starter workflow were exercised in the deployed UI. The Network panel was not captured; a no-request network result is not claimed. Local template creation, edit, preview, and JSON export worked while online.
-- **Not verified:** a successful on-device Gemini Nano response; Hybrid completion or cloud fallback; the consent-off browser Network panel; and an offline workspace session.
+- **Verified in the deployed UI on 2026-11-29:** Cloud, Device, and Hybrid were each submitted with consent off. Cloud showed its consent refusal; Device and Hybrid showed `LOCAL_ONLY` / `ONLY_ON_DEVICE`, then failed closed because Gemini Nano is unavailable in this browser. A consented Hybrid request completed with trace mode `PREFER_ON_DEVICE`, SDK source `in_cloud`, and 3,870 ms latency; the UI displayed the Firebase AI Logic cloud badge. A synthetic password-like marker, with cloud consent enabled, was classified `LOCAL_ONLY`, `cloudAllowed: false`, and failed closed because Nano is unavailable.
+- The browser surface used for these checks does not expose a DevTools Network panel. No packet-level proof is claimed for consent-off requests or the restricted-prompt guard. Local template creation, edit, preview, and JSON export worked while online.
+- **Not verified:** a successful on-device Gemini Nano response; consent-off or restricted-prompt absence of Firebase AI Logic requests in a browser Network panel; and an offline workspace session.
 - Earlier requests using `gemini-3.8-flash` timed out in two tests with `DEADLINE_EXCEEDED`. This records the observed failures; it does not diagnose their cause.
 - Firebase project was previously confirmed on the Spark plan. This pass has not changed billing.
 - No final demo video or Devpost entry has been created or published.

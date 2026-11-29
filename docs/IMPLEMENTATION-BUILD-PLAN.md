@@ -2,7 +2,7 @@
 
 **Goal:** take the current repository and produce a verifiable, honest #BuildHybridAI Devpost submission. This plan records code work separately from Firebase Console state, real-device inference evidence, public publishing, and submission work.
 
-**Current implementation:** app fixes are merged in PR #15 (`8005197`); readiness docs were refreshed in PR #17. GitHub Verify and Security passed on the app revision. The production frontend build is deployed to the Firebase Hosting live channel at `https://xfree-studio.web.app` (latest release reported by Firebase CLI: 2026-11-29 16:40:05 project-local time). The latest deployed build's successful AI inference is still unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
+**Current implementation:** app changes are merged through PR #20, including PR #19's Nano user-gesture fix and PR #20's `gemini-3.5-flash-lite` cloud model. GitHub Verify and Security passed. The production frontend is deployed at `https://xfree-studio.web.app`; a live Cloud-only request returned a response with source `in_cloud` in 2,936 ms. A successful Gemini Nano/on-device response remains unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
 
 **Status convention:** `[x]` means verified in the repository or in a recorded check; `[~]` means reported by the project owner but not independently re-verified in this checkout; `[ ]` means outstanding. Update the status only when evidence is available.
 
@@ -36,8 +36,8 @@ A search rank, hackathon placement, free quota, and model availability cannot be
 - Local-only mode requires a supported on-device browser/model. Hybrid can use cloud only after the user grants prompt-level consent. Cloud mode also requires that consent.
 - The Know Your Agent calculation uses supplied demo signals. It does not inspect a bank session, cryptographically verify credentials, or establish the identity of a real agent.
 - The Rust API is a separate development/demo service. It is unauthenticated and must not be exposed to untrusted users.
-- Firebase Console shows AI Logic monitoring enabled, `gemini-3.8-flash` traces, App Check enforcement, and the Spark plan. The latest-24-hour AI dashboard shows two successful and two failed traces; the successful traces predate the latest Hosting release. The newest visible failure is `DEADLINE_EXCEEDED` after about 2.97 minutes.
-- The app's App Check diagnostic obtains a standard App Check token. This does not prove AI Logic accepted a token for the current inference request. The current deployed build has not produced a verified response/source badge.
+- Firebase Console shows AI Logic monitoring enabled, App Check enforcement, and the Spark plan. Earlier `gemini-3.8-flash` traces included repeated `DEADLINE_EXCEEDED` errors after about 2.97 minutes. The current hosted `gemini-3.5-flash-lite` Cloud-only path has since returned a verified response and `in_cloud` source in 2,936 ms.
+- The app's App Check diagnostic obtains a standard App Check token. A successful current-build cloud response separately confirms the Firebase AI Logic route works; it does not prove local Nano inference or Hybrid fallback.
 - Earlier project-owner notes reported model-capacity errors and an exhausted Spark quota. Treat those as history; recheck current quota before recording.
 - The project owner reported limited free disk space and no supported on-device model download on the prior Mac. Use a suitable second desktop Chrome profile/device for the local demonstration.
 
@@ -266,7 +266,7 @@ Only schedule polish after the submission's core requirements and proof are comp
 - [ ] Check that no debug flags or local emulator endpoints are baked into the production bundle.
 - [ ] Deploy Firestore rules only if Console/rules audit confirms the target project and expected changes.
 - [x] Deploy Hosting after the PR is merged and the production build is verified.
-- [x] Record the latest live-channel release time as 2026-11-29 16:40:05 project-local time; release/version identifiers and an exact source SHA were not captured.
+- [x] Record that the live channel contains the current consent, Nano gesture, and Flash-Lite model updates; exact release/version identifiers were not captured.
 - [ ] Do not switch to paid billing, delete data, alter auth providers, or change App Check enforcement without clear owner authorization.
 
 Example Hosting-only command, from the repository root, after project and build are confirmed:

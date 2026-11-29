@@ -14,6 +14,20 @@ import { route, type RoutingTrace, type PrivacyLabel } from './privacy';
 
 export const FIREBASE_AI_CLOUD_MODEL = 'gemini-3.5-flash-lite';
 
+export function userFacingAIError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/\b503\b|DEADLINE_EXCEEDED|deadline expired|timeout has expired/i.test(message)) {
+    return 'Provider busy — this request did not complete. Wait a little, then retry manually with fresh cloud consent.';
+  }
+  if (/\b429\b|RESOURCE_EXHAUSTED|quota exceeded|rate limit/i.test(message)) {
+    return 'The cloud model quota or rate limit was reached. Wait for it to reset, then retry with fresh cloud consent.';
+  }
+  if (/\b403\b|PERMISSION_DENIED|App Check|reCAPTCHA/i.test(message)) {
+    return 'Firebase rejected this request. Check App Check and Firebase AI Logic configuration, then retry with fresh cloud consent.';
+  }
+  return message;
+}
+
 const ai = firebaseApp && firebaseAppCheckReady
   ? getAI(firebaseApp, {
       backend: new GoogleAIBackend(),

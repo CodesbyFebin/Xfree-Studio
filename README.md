@@ -2,7 +2,7 @@
 
 Turn a rough software idea into a focused build brief, then scaffold, edit, and preview a starter project. The AI assistant uses Firebase AI Logic with explicit local, hybrid, and cloud modes. Cloud processing is denied until the user opts in for that prompt.
 
-> **Status:** Hackathon prototype. The AI demo requires Firebase AI Logic and App Check configuration. The separate Rust API is development-only and is not used by the AI feature. The frontend can be hosted as a static site; the Rust backend requires a separate container host/VPS.
+> **Status:** Hackathon prototype. The web app is live on Firebase Hosting, but a successful live AI inference has not yet been verified. Recent Hybrid and consented Cloud requests remained pending without returning a result or source badge. Do not treat the deployed AI path as demonstrated until a real response is observed. Cloud processing is opt-in for each prompt; consent defaults off.
 
 ## Architecture
 
@@ -13,14 +13,15 @@ Turn a rough software idea into a focused build brief, then scaffold, edit, and 
 
 ## #BuildHybridAI 2026
 
-Xfree Studio turns a short product idea into an MVP build brief. The web app uses Firebase AI Logic with an explicit privacy gate: prompts default to `LOCAL_ONLY`, and each prompt needs user consent before any cloud processing or fallback. It supports on-device-only, hybrid, and cloud-only modes, and reports the actual inference source and routing trace after successful responses. App Check protects AI Logic requests; Firebase Auth and owner-only Firestore project sync remain optional. The Know Your Agent page is a deterministic concept demo with an explainable score and optional owner-only, append-only Firestore history; its simulated signals do not establish real agent identity.
+Xfree Studio turns a short product idea into an MVP build brief. The web app uses Firebase AI Logic with an explicit privacy gate: prompts default to `LOCAL_ONLY`, and each prompt needs user consent before any cloud processing or fallback. It supports three user-selectable modes—on-device-only, hybrid, and cloud-only—and reports the actual inference source and routing trace after a successful response. App Check protects AI Logic requests; Firebase Auth and owner-only Firestore project sync remain optional. The Know Your Agent page is a deterministic concept demo with an explainable score and optional owner-only, append-only Firestore history; its simulated signals do not establish real agent identity.
 
 Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+. The first local request may require enabling Chrome's Prompt API and downloading the model. Configure the Firebase project before expecting runtime AI responses. See [Firebase setup](docs/FIREBASE-SETUP.md) and the [Devpost submission/demo draft](docs/HACKATHON-SUBMISSION.md).
 
 ## Demo
 
 - **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
-- PRs #9 and #11 are merged into `main`; the production frontend was built and deployed from commit `16a7a2d` on 2026-11-28. Firebase Hosting release `1795905461265000` is live, and the homepage, Studio, sitemap, robots, LLM index, and sample guides returned HTTP 200 after deployment.
+- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0, default branch `main` at `b2beb08` (2026-11-29). GitHub Verify and Security workflows passed on this revision. The Firebase Hosting frontend release `1795905461265000` was built from app code at `16a7a2d` (2026-11-28); later main commits are documentation updates.
+- **AI evidence:** No successful local, cloud, or hybrid inference is claimed. Recent live Hybrid and consented Cloud attempts remained pending and returned neither an answer nor an inference-source badge. A demo video must show a completed response and the source reported by the SDK.
 - **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
 
 ## Project readiness
@@ -37,13 +38,9 @@ cd backend && cargo test --workspace && cargo run -p xfree-studio-api
 cd frontend && npm ci && npm run dev
 ```
 
-## Hostinger setup
+## Other deployment notes
 
-Hostinger shared/Business/Cloud hosting **only serves the frontend static build**. Deploy the Rust backend to an isolated container host, configure `api.xfree.in` and TLS, then build the frontend with `VITE_API_BASE_URL=https://api.xfree.in`. Upload the contents of `frontend/dist` (including `.htaccess`) to the `app.xfree.in` document root.
-
-**Do not expose the starter agent API to untrusted users until authentication, authorization, request limits, durable storage, audits and sandboxing are implemented.** A2A and MCP adapters are non-compliant demonstration surfaces at this stage, not official interoperable endpoints.
-
-See `docs/ARCHITECTURE.md` and `docs/HOSTINGER.md`.
+The hackathon demo runs on Firebase Hosting. Hostinger and the separate Rust API are optional deployment paths for other environments; they are not part of the Firebase AI Logic demo. See [Hostinger deployment notes](docs/HOSTINGER.md) and [architecture](docs/ARCHITECTURE.md) if you need those alternatives.
 
 ## Baseline quality gates
 

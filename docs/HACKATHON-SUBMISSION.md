@@ -23,7 +23,7 @@ At runtime, `frontend/src/ai.ts` imports Firebase AI Logic's `getAI`, `getGenera
 
 The UI offers Hybrid, Device, and Cloud choices. Hybrid prefers on-device inference; Device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it clears the badge on failure.
 
-This source and routing behavior are implemented. The evidence record currently confirms one earlier consented Cloud-only response with source `in_cloud`; no successful on-device or Hybrid response has yet been verified. Do not describe those paths as demonstrated unless a new recording captures a real result.
+This source and routing behavior are implemented. The evidence record confirms a fresh consented Cloud-only response on the deployed build with source `in_cloud`; no successful on-device or Hybrid response has yet been verified. Reconfirm Cloud after the final Firestore/client validation release, and do not describe Device or Hybrid as demonstrated unless a real result is captured.
 
 Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local starter builder uses templates and does not claim Gemini wrote or ran the files.
 

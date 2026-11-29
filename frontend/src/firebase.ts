@@ -40,6 +40,7 @@ if (firebaseApp && auth && db && import.meta.env.DEV && import.meta.env.VITE_USE
 
 const MAX_PROJECT_BYTES = 450_000;
 const MAX_FILE_PATH_LENGTH = 200;
+const MAX_FILE_BYTES = 20_000;
 const MAX_PROJECT_FILES = 10;
 
 export function watchUser(callback: (user: User | null) => void): () => void {
@@ -102,7 +103,8 @@ function validateProject(project: StudioProject): void {
       file.path.includes('\\') ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)*$/.test(file.path) ||
       file.path.split('/').some((part) => !part || part === '.' || part === '..') ||
-      typeof file.content !== 'string',
+      typeof file.content !== 'string' ||
+      new TextEncoder().encode(file.content).length > MAX_FILE_BYTES,
     )
   ) {
     throw new Error('Project data is invalid.');

@@ -61,6 +61,7 @@ test('anonymous users cannot read projects', async () => {
   await assertSucceeds(setDoc(doc(alice, 'users/alice/projects/demo-project'), project()));
   const anonymous = testEnv.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(anonymous, 'users/alice/projects/demo-project')));
+  await assertFails(setDoc(doc(anonymous, 'users/anonymous/projects/demo-project'), project('anonymous')));
 });
 
 test('writes reject forged ownership and oversized prompts', async () => {
@@ -76,7 +77,15 @@ test('writes reject malformed file records and unsafe paths', async () => {
   await assertFails(setDoc(ref, { ...project(), files: [{ path: '../private', content: 'x' }] }));
   await assertFails(setDoc(ref, { ...project(), files: [{ path: 'index.html', content: 'x', executable: true }] }));
   await assertFails(setDoc(ref, { ...project(), files: [{ path: 'index.html', content: 'x'.repeat(450001) }] }));
+  await assertFails(setDoc(ref, { ...project(), files: [{ path: 'index.html', content: '😀'.repeat(5001) }] }));
   await assertFails(setDoc(ref, { ...project(), files: Array.from({ length: 11 }, (_, i) => ({ path: `file-${i}.txt`, content: 'x' })) }));
+});
+
+test('each file is byte-bounded and a ten-file boundary project fits', async () => {
+  const alice = testEnv.authenticatedContext('alice').firestore();
+  const ref = doc(alice, 'users/alice/projects/demo-project');
+  const maxFiles = Array.from({ length: 10 }, (_, i) => ({ path: `file-${i}.txt`, content: 'x'.repeat(20000) }));
+  await assertSucceeds(setDoc(ref, { ...project(), files: maxFiles }));
 });
 
 test('an edit cannot rewrite project creation time', async () => {
@@ -84,6 +93,13 @@ test('an edit cannot rewrite project creation time', async () => {
   const ref = doc(alice, 'users/alice/projects/demo-project');
   await assertSucceeds(setDoc(ref, project()));
   await assertFails(updateDoc(ref, { createdAt: '2026-11-28T00:00:00.000Z' }));
+});
+
+test('an edit cannot change project ownership', async () => {
+  const alice = testEnv.authenticatedContext('alice').firestore();
+  const ref = doc(alice, 'users/alice/projects/demo-project');
+  await assertSucceeds(setDoc(ref, project()));
+  await assertFails(updateDoc(ref, { ownerId: 'bob' }));
 });
 
 function trustCheck(ownerId = 'alice') {

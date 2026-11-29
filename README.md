@@ -6,7 +6,7 @@ Xfree Studio helps browser users turn a software idea into a focused build brief
 
 ## What is verified
 
-A consented Cloud-only request on a previously deployed build completed with model `gemini-3.5-flash-lite`; Firebase AI Logic reported `in_cloud` and the request took 2.936 seconds. This is evidence for that Cloud-only request, not for on-device inference or Hybrid fallback. The latest source changes may not yet be present on Hosting; see [the evidence record](docs/EVIDENCE.md) for the commit and deployment details.
+A consented Cloud-only request on the deployed `main` build (`0d9266d`) completed with model `gemini-3.5-flash-lite`; Firebase AI Logic reported `in_cloud` in 4.008 seconds. This is evidence for that Cloud-only request, not for on-device inference or Hybrid fallback. The app also refused a Cloud request when consent was off; the browser Network panel was not captured. See [the evidence record](docs/EVIDENCE.md) for the limits and build mapping.
 
 The app requires fresh, explicit consent before each cloud-eligible prompt. Without consent, Cloud mode refuses the request. Hybrid prefers the device model; cloud fallback is allowed only with consent. Sensitive-pattern routing stays on-device. A result gets a source badge only when the SDK returns a successful response with a recognized inference source. On-device Gemini Nano and Hybrid fallback have not been verified on the current machine.
 
@@ -29,7 +29,7 @@ npm run build
 npm run dev
 ```
 
-`npm test` runs the unit tests and Firestore Emulator rules tests. The unit tests cover privacy routing and error classification. The current emulator suite checks owner-only access, cross-account denial, immutable creation time, and invalid payloads; additional owner immutability and size-bound tests are scheduled after the deployed-app verification.
+`npm test` runs the unit tests and Firestore Emulator rules tests. The unit tests cover privacy routing and error classification. The emulator suite checks signed-out and cross-account denial, immutable owner and creation time, invalid payloads, and byte-bounded project files.
 
 ## Project boundaries
 

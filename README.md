@@ -6,9 +6,9 @@ Xfree Studio helps browser users turn a software idea into a focused build brief
 
 ## What is verified
 
-A consented Cloud-only request on the current deployed `main` build (`625a68a`) completed with model `gemini-3.5-flash-lite`; Firebase AI Logic reported `in_cloud` in 2.990 seconds. No on-device or Hybrid result is verified. The app refused a Cloud request when consent was off; the browser Network panel was not captured. See [the evidence record](docs/EVIDENCE.md) for limits and release mapping.
+A consented Cloud-only request on deployed app source `625a68a` completed with model `gemini-3.5-flash-lite`; Firebase AI Logic reported `in_cloud` in 2.990 seconds. A later consented Hybrid request, in a browser where Gemini Nano was unavailable, reported `in_cloud` in 3.870 seconds. Device-only inference remains unverified. Cloud, Device, and Hybrid consent-off attempts were refused or failed closed in the UI; the browser Network panel was not available, so transport-level no-request behavior is unverified. See [the evidence record](docs/EVIDENCE.md) for the release mapping and limits.
 
-The app requires fresh, explicit consent before each cloud-eligible prompt. Without consent, Cloud mode refuses the request. Hybrid prefers the device model; cloud fallback is allowed only with consent. Sensitive-pattern routing stays on-device. A result gets a source badge only when the SDK returns a successful response with a recognized inference source. On-device Gemini Nano and Hybrid fallback have not been verified on the current machine.
+The app requires fresh, explicit consent before each cloud-eligible prompt. Without consent, Cloud mode refuses the request. Hybrid prefers the device model; cloud fallback is allowed only with consent. Sensitive-pattern routing stays on-device. A result gets a source badge only when the SDK returns a successful response with a recognized inference source. Hybrid-to-cloud completion has been observed; successful on-device Gemini Nano inference has not.
 
 ## Firebase AI Logic at runtime
 

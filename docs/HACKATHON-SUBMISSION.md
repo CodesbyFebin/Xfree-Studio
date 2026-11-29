@@ -23,7 +23,7 @@ At runtime, `frontend/src/ai.ts` imports Firebase AI Logic's `getAI`, `getGenera
 
 The UI offers Hybrid, Device, and Cloud choices. Hybrid prefers on-device inference; Device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it clears the badge on failure.
 
-This source and routing behavior are implemented. The evidence record confirms a fresh consented Cloud-only response on final deployed commit `625a68a` with source `in_cloud`; no successful on-device or Hybrid response has yet been verified. Do not describe Device or Hybrid as demonstrated unless a real result is captured.
+This source and routing behavior are implemented. On deployed app source `625a68a`, a consented Cloud-only response returned `in_cloud` in 2.990 seconds. A later consented Hybrid request, when Gemini Nano was unavailable in the browser, returned `in_cloud` in 3.870 seconds. Successful on-device inference remains unverified. The app's consent-off and sensitive-prompt UI guards were observed, but a browser Network panel was unavailable; do not claim packet-level proof that no request was emitted.
 
 Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local starter builder uses templates and does not claim Gemini wrote or ran the files.
 
@@ -43,8 +43,8 @@ The public repository history begins on Nov 22, 2026 with a README-only initiali
 
 - Only Web/Chrome is included in this project.
 - On-device availability depends on supported desktop Chrome and a prepared local Gemini Nano model. No successful on-device response is currently verified.
-- Hybrid fallback is not verified. The interface's selected mode is not proof of the returned inference source.
-- Cloud requests require explicit consent and are subject to Firebase model availability and quota. One earlier Cloud-only request succeeded; reconfirm it on the final deployed commit.
+- The consented Hybrid-to-cloud path has been observed once with source `in_cloud`; a successful on-device response is not verified. The interface's selected mode is not proof of the returned inference source.
+- Cloud requests require explicit consent and are subject to Firebase model availability and quota. The latest recorded results are in [the evidence matrix](EVIDENCE.md).
 - The app's offline workspace behavior needs a real offline smoke test before describing it in a video. AI is not claimed to work offline.
 - The Trust Gate uses simulated signals and does not make real banking or agent-identity decisions.
 - Generated briefs are planning suggestions, not code execution, tests, security review, or professional advice.

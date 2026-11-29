@@ -2,7 +2,7 @@
 
 **Goal:** take the current repository and produce a verifiable, honest #BuildHybridAI Devpost submission. This plan records code work separately from Firebase Console state, real-device inference evidence, public publishing, and submission work.
 
-**Current implementation:** app changes are merged through PR #20, including PR #19's Nano user-gesture fix and PR #20's `gemini-3.5-flash-lite` cloud model. GitHub Verify and Security passed. The production frontend is deployed at `https://xfree-studio.web.app`; a live Cloud-only request returned a response with source `in_cloud` in 2,936 ms. A successful Gemini Nano/on-device response remains unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
+**Current implementation:** app changes are merged through PR #21, including PR #19's Nano user-gesture fix, PR #20's `gemini-3.5-flash-lite` cloud model, and PR #21's classified provider errors. GitHub Verify and Security passed. The production frontend is deployed at `https://xfree-studio.web.app`; a live Cloud-only request returned a response with source `in_cloud` in 2,936 ms. A successful Gemini Nano/on-device response remains unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
 
 **Status convention:** `[x]` means verified in the repository or in a recorded check; `[~]` means reported by the project owner but not independently re-verified in this checkout; `[ ]` means outstanding. Update the status only when evidence is available.
 

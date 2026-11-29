@@ -1,7 +1,7 @@
 # XFree Studio repository audit
 
 **Snapshot:** 2026-11-29
-**Source:** current `main` includes app fixes through PR #20; PR #21 contains provider-error messaging and refreshed evidence documentation.
+**Source:** current `main` includes app fixes and readiness evidence through PR #21.
 **Hosting:** Firebase CLI reports the current live channel includes the PR #20 model update. The release/version identifiers and exact release time were not captured. The public `/studio/` route loads the updated UI.
 
 ## Verified in this checkout

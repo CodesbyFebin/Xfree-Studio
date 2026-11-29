@@ -29,9 +29,15 @@ Firebase Authentication and Firestore can optionally save a user's own project a
 
 ## What changed during the submission period
 
-The repository history should be used to finalize this section before submission. The current implementation includes Firebase AI Logic prompt generation, explicit privacy routing and cloud consent, a response-source badge, App Check protection and diagnostic, optional Firebase account/project sync, a local editable starter workspace, and a deterministic Know Your Agent demo. The repository also contains product content pages and their generated sitemap, robots, and LLM index files.
+The public repository history begins on Nov 22, 2026 with a README-only initialization; the first commits containing application source code follow on Nov 22. Commits during the contest period add the following:
 
-**Pre-existing code disclosure:** Xfree Studio is an existing repository rather than a new project created from an empty repository. Before pasting this draft into Devpost, identify which product and workspace code pre-dated Nov 11, 2026 and describe exactly which changes were made during the submission period. Do not present the existing app or unrelated Rust backend as new hackathon work. The separate `backend/` and `deploy/` code are not used by the Firebase AI Logic demo.
+- Firebase AI Logic build-brief generation through the Web SDK, with Hybrid, Device, and Cloud modes, explicit per-prompt consent, a privacy router, and SDK-reported source display.
+- Firebase App Check, a token-availability diagnostic, and action-oriented AI error messages.
+- Optional Firebase Authentication and owner-only Firestore project sync, with emulator-tested access and payload rules.
+- A local editable template workspace with in-browser preview and JSON export, plus a deterministic Know Your Agent concept screen.
+- Product and guide pages with prerendered metadata and generated sitemap, robots, and LLM index files.
+
+**Pre-existing code disclosure:** Git history establishes that this repository was initialized during the contest period and contained only a README at initialization. Git history cannot establish whether files imported later from an archive, images, designs, or other project repositories were created before Nov 11. Before submitting, disclose any such pre-existing assets and identify who created them. Do not describe those files as new work solely because their import commit is dated during the contest. The separate `backend/` and `deploy/` code are not used by the Firebase AI Logic demo and are not included in the platform claim.
 
 ## Limitations
 

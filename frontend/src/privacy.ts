@@ -11,5 +11,7 @@ export function route(input: string, label: PrivacyLabel, choice: 'Hybrid' | 'On
   const effective = detected || choice === 'On-device' ? 'LOCAL_ONLY' : label;
   const cloudAllowed = effective === 'PUBLIC';
   const complexity = /\b(search|compare|research|find|tool)\b|\band then\b/i.test(input) || input.length > 800 ? 'MULTI_STEP' : 'DIRECT';
-  return { label: effective, cloudAllowed, complexity, mode: !cloudAllowed ? 'ONLY_ON_DEVICE' : choice === 'Cloud' ? 'ONLY_IN_CLOUD' : complexity === 'MULTI_STEP' ? 'PREFER_IN_CLOUD' : 'PREFER_ON_DEVICE' };
+  // Hybrid always prefers the on-device model. Complexity stays in the receipt
+  // for transparency, but it must not silently change the selected preference.
+  return { label: effective, cloudAllowed, complexity, mode: !cloudAllowed ? 'ONLY_ON_DEVICE' : choice === 'Cloud' ? 'ONLY_IN_CLOUD' : 'PREFER_ON_DEVICE' };
 }

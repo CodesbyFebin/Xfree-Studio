@@ -4,7 +4,7 @@ import { firebaseEnabled, watchUser, login, logout, emailLogin, sendPhoneCode, u
 import { ArrowRight, Code2, Download, FileCode2, FolderOpen, Play, Save, Sparkles, Workflow } from 'lucide-react';
 import { exportProject, generateProject, generateSpec, listProjects, previewHtml, saveProject, type StudioProject } from './studio';
 import { generateBuildBrief, type AIChoice, type InferenceSource } from './ai';
-import { route } from './privacy';
+import type { RoutingTrace } from './privacy';
 
 export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
   const [prompt, setPrompt] = useState(initialPrompt || 'A minimal developer portfolio with a clear call to action');
@@ -25,6 +25,7 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiReply, setAiReply] = useState('');
   const [aiSource, setAiSource] = useState<InferenceSource | null>(null);
+  const [aiTrace, setAiTrace] = useState<RoutingTrace | null>(null);
   const [aiError, setAiError] = useState('');
   useEffect(() => watchUser(setUser), []);
   async function cloudAction(action: () => Promise<void>) {
@@ -42,20 +43,21 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
   }
   async function askGemini() {
     if (!aiPrompt.trim() || aiBusy) return;
-    setAiBusy(true); setAiReply(''); setAiSource(null); setAiError('');
-    const decision = route(aiPrompt, aiCloudConsent ? 'PUBLIC' : 'LOCAL_ONLY', aiMode);
-    let timer: number | undefined;
+    const promptForRequest = aiPrompt.trim();
+    const cloudConsent = aiCloudConsent;
+    setAiCloudConsent(false);
+    setAiBusy(true); setAiReply(''); setAiSource(null); setAiTrace(null); setAiError('');
+    const waitTimer = window.setTimeout(() => {
+      setMessage('Still waiting after 20 seconds. The request is still running; do not submit it again yet. Check App Check, model availability, and network access.');
+    }, 20_000);
     try {
-      const response = await Promise.race([
-        generateBuildBrief(aiPrompt, aiMode, undefined, aiCloudConsent ? 'PUBLIC' : 'LOCAL_ONLY'),
-        new Promise<never>((_, reject) => { timer = window.setTimeout(() => reject(new Error('This request timed out. Check Firebase AI Logic, App Check, model quota, and your connection before retrying.')), 45000); }),
-      ]);
-      setAiReply(response.text); setAiSource(response.source);
+      const response = await generateBuildBrief(promptForRequest, aiMode, undefined, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY');
+      setAiReply(response.text); setAiSource(response.source); setAiTrace(response.trace);
       setMessage(`AI request completed · ${response.source === 'on_device' ? 'Gemini Nano on-device' : 'Firebase AI Logic cloud'} · ${response.trace.latencyMs ?? '—'} ms`);
     } catch (error) {
       setAiError(error instanceof Error ? error.message : 'Gemini could not complete this request.');
     } finally {
-      if (timer !== undefined) window.clearTimeout(timer);
+      window.clearTimeout(waitTimer);
       setAiBusy(false);
     }
   }
@@ -80,7 +82,7 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
         {aiBusy && <p className="studio-ai-status" role="status">Waiting for Firebase AI Logic response…</p>}
         {aiError && <p className="studio-ai-error" role="alert">{aiError}</p>}
         {aiReply && <div className="studio-ai-response" aria-live="polite"><div><strong>Gemini response</strong><span>{aiSource === 'on_device' ? 'Gemini Nano · on-device' : 'Firebase AI Logic · cloud'}</span></div><pre>{aiReply}</pre></div>}
-        {aiReply && <details className="studio-ai-trace"><summary>Privacy routing trace</summary><pre>{JSON.stringify(route(aiPrompt, aiCloudConsent ? 'PUBLIC' : 'LOCAL_ONLY', aiMode), null, 2)}</pre></details>}
+        {aiReply && aiTrace && <details className="studio-ai-trace"><summary>Privacy routing trace</summary><pre>{JSON.stringify(aiTrace, null, 2)}</pre></details>}
       </section>
       <div className="prompt-bar"><details className="cloud-panel"><summary><strong>Firebase Cloud Projects</strong><span>{!firebaseEnabled ? 'Not configured — local only' : user ? 'Signed in: ' + (user.email || 'Google account') : 'Sign in to sync'}</span></summary><div className="cloud-controls">{firebaseEnabled && <button type="button" disabled={busy} onClick={() => cloudAction(user ? logout : login)}>{user ? 'Sign out' : 'Sign in with Google'}</button>}{firebaseEnabled && !user && <div className="firebase-auth-options"><label>Email<input aria-label="Firebase email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input aria-label="Firebase password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button type="button" disabled={busy || !email || password.length < 6} onClick={()=>cloudAction(()=>emailLogin(email,password))}>Email sign in</button><button type="button" disabled={busy || !email || password.length < 6} onClick={()=>cloudAction(()=>emailLogin(email,password,true))}>Create account</button><label>Phone (E.164)<input aria-label="Phone number" type="tel" placeholder="+919876543210" value={phone} onChange={e=>setPhone(e.target.value)}/></label><div id="firebase-phone-recaptcha"/><button type="button" disabled={busy || !/^\+[1-9]\d{7,14}$/.test(phone)} onClick={()=>cloudAction(async()=>{setConfirmation(await sendPhoneCode(phone,'firebase-phone-recaptcha'));setMessage('Verification code sent if the phone number is eligible.');})}>Send SMS code</button>{confirmation && <><label>SMS code<input aria-label="SMS verification code" inputMode="numeric" value={smsCode} onChange={e=>setSmsCode(e.target.value)}/></label><button type="button" disabled={busy || !smsCode} onClick={()=>cloudAction(async()=>{await confirmation.confirm(smsCode);setConfirmation(null);setSmsCode('');})}>Verify phone</button></>}</div>}{user && <><button type="button" disabled={busy || !project} onClick={() => cloudAction(async () => { if (project) { await uploadProject(user, project); setMessage('Saved privately to Firestore.'); } })}>Save to cloud</button><button type="button" disabled={busy} onClick={() => cloudAction(async () => { const items = await downloadProjects(user); if (items[0]) { setProject(items[0]); setFile('index.html'); setMessage('Latest cloud project loaded.'); } else setMessage('No cloud projects yet.'); })}>Load latest</button></>}</div></details><label htmlFor="studio-prompt">Describe your application</label><div className="prompt-controls"><input id="studio-prompt" value={prompt} maxLength={1200} onChange={e => setPrompt(e.target.value)} placeholder="Describe the app to scaffold..." /><button type="button" onClick={generate}><Sparkles size={17}/> Generate starter</button></div><small>Template-based scaffolding, not LLM-generated production code.</small></div>
     <div className="workspace-grid">

@@ -28,7 +28,6 @@ import {
 import type { AgentTrustResult, TrustDecision } from './agentTrust';
 import type { StudioProject } from './studio';
 import { firebaseApp } from './firebaseApp';
-import { firebaseAppCheckReady } from './firebaseConfig';
 export { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
 
 const auth = firebaseApp ? getAuth(firebaseApp) : null;

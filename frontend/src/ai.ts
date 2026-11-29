@@ -6,27 +6,14 @@ import {
 } from 'firebase/ai';
 import { firebaseApp } from './firebaseApp';
 import { firebaseAppCheckReady } from './firebaseConfig';
+export { classifyAIError, userFacingAIError } from './aiErrors';
 
 export type AIChoice = 'Hybrid' | 'On-device' | 'Cloud';
 export type InferenceSource = 'on_device' | 'in_cloud';
 export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace };
-import { route, type RoutingTrace, type PrivacyLabel } from './privacy';
+import { assertCloudConsent, route, type RoutingTrace, type PrivacyLabel } from './privacy';
 
 export const FIREBASE_AI_CLOUD_MODEL = 'gemini-3.5-flash-lite';
-
-export function userFacingAIError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  if (/\b503\b|DEADLINE_EXCEEDED|deadline expired|timeout has expired/i.test(message)) {
-    return 'Provider busy — this request did not complete. Wait a little, then retry manually with fresh cloud consent.';
-  }
-  if (/\b429\b|RESOURCE_EXHAUSTED|quota exceeded|rate limit/i.test(message)) {
-    return 'The cloud model quota or rate limit was reached. Wait for it to reset, then retry with fresh cloud consent.';
-  }
-  if (/\b403\b|PERMISSION_DENIED|App Check|reCAPTCHA/i.test(message)) {
-    return 'Firebase rejected this request. Check App Check and Firebase AI Logic configuration, then retry with fresh cloud consent.';
-  }
-  return message;
-}
 
 const ai = firebaseApp && firebaseAppCheckReady
   ? getAI(firebaseApp, {
@@ -78,6 +65,9 @@ export async function generateBuildBrief(
   label: PrivacyLabel = 'LOCAL_ONLY',
 ): Promise<BuildBrief> {
   const trace = route(idea, label, choice);
+  // A consented but sensitive prompt is routed on-device; lack of consent is
+  // a separate condition and blocks Cloud mode before any model is created.
+  assertCloudConsent(choice, label === 'PUBLIC');
   const effective = trace.cloudAllowed ? choice : 'On-device';
   const model = createModel(effective);
   const started = performance.now();

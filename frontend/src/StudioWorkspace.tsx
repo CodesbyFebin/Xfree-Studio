@@ -3,7 +3,7 @@ import type { User, ConfirmationResult } from 'firebase/auth';
 import { firebaseEnabled, watchUser, login, logout, emailLogin, sendPhoneCode, uploadProject, downloadProjects } from './firebase';
 import { ArrowRight, Code2, Download, FileCode2, FolderOpen, Play, Save, Sparkles, Workflow } from 'lucide-react';
 import { exportProject, generateProject, generateSpec, listProjects, previewHtml, saveProject, type StudioProject } from './studio';
-import { generateBuildBrief, type AIChoice, type InferenceSource } from './ai';
+import { FIREBASE_AI_CLOUD_MODEL, generateBuildBrief, userFacingAIError, type AIChoice, type InferenceSource } from './ai';
 import type { RoutingTrace } from './privacy';
 
 export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
@@ -55,7 +55,7 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
       setAiReply(response.text); setAiSource(response.source); setAiTrace(response.trace);
       setMessage(`AI request completed · ${response.source === 'on_device' ? 'Gemini Nano on-device' : 'Firebase AI Logic cloud'} · ${response.trace.latencyMs ?? '—'} ms`);
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : 'Gemini could not complete this request.');
+      setAiError(userFacingAIError(error));
     } finally {
       window.clearTimeout(waitTimer);
       setAiBusy(false);
@@ -73,12 +73,12 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
   return <section className="studio-shell" aria-label="AI development workspace">
     <div className="studio-heading"><div><div className="eyebrow">XFREESTUDIO / BUILDER</div><h2>Agentic <em>Workspace.</em></h2><p>Plan with Gemini, then inspect and edit a local template starter. AI planning and file generation are separate actions.</p></div><span className="studio-pill">GEMINI + LOCAL WORKSPACE</span></div>
       <section className="studio-ai-copilot" aria-labelledby="studio-ai-title">
-        <div className="studio-ai-head"><span className="studio-ai-icon"><Sparkles size={18}/></span><div><span className="eyebrow">FIREBASE AI LOGIC · GEMINI</span><h3 id="studio-ai-title">Project Brief Copilot</h3><p>Get an outcome, MVP, build sequence, and risks from Firebase AI Logic with an explicit privacy gate.</p></div><span className="studio-ai-model">GEMINI 3.8 FLASH</span></div>
+        <div className="studio-ai-head"><span className="studio-ai-icon"><Sparkles size={18}/></span><div><span className="eyebrow">FIREBASE AI LOGIC · GEMINI</span><h3 id="studio-ai-title">Project Brief Copilot</h3><p>Get an outcome, MVP, build sequence, and risks from Firebase AI Logic with an explicit privacy gate.</p></div><span className="studio-ai-model">{FIREBASE_AI_CLOUD_MODEL.toUpperCase()}</span></div>
         <label className="studio-ai-label" htmlFor="studio-ai-prompt">What do you want to plan?</label>
         <textarea id="studio-ai-prompt" value={aiPrompt} maxLength={3000} onChange={event => setAiPrompt(event.target.value)} placeholder="Describe the user, problem, and constraints…" />
         <div className="studio-ai-controls"><label>Inference mode<select value={aiMode} onChange={event => { setAiMode(event.target.value as AIChoice); setAiSource(null); }}><option value="On-device">Local only</option><option value="Hybrid">Hybrid · local first, cloud fallback</option><option value="Cloud">Cloud only · Firebase AI Logic</option></select></label><button type="button" onClick={askGemini} disabled={aiBusy || !aiPrompt.trim()}><Sparkles size={16}/>{aiBusy ? 'Asking Gemini…' : 'Generate project brief'}</button></div>
         <label className="studio-ai-consent"><input type="checkbox" checked={aiCloudConsent} disabled={aiBusy} onChange={event => setAiCloudConsent(event.target.checked)} /> Allow this prompt to use Firebase AI Logic cloud if the selected mode needs it.</label>
-        <p className="studio-ai-disclosure">{!aiCloudConsent ? 'LOCAL_ONLY privacy gate: no cloud request or fallback is allowed until you check the box. Local mode requires supported Gemini Nano.' : aiMode === 'On-device' ? 'Local-only mode never uses cloud, even when consent is checked.' : aiMode === 'Hybrid' ? 'Hybrid prefers Gemini Nano and may send this prompt to Firebase AI Logic cloud when needed.' : 'Cloud mode sends this prompt to Firebase AI Logic.'}</p>
+        <p className="studio-ai-disclosure">{aiMode === 'Cloud' && !aiCloudConsent ? 'Cloud needs your consent for this prompt. No model request will be sent.' : !aiCloudConsent ? 'LOCAL_ONLY privacy gate: no cloud request or fallback is allowed until you check the box. Local mode requires supported Gemini Nano.' : aiMode === 'On-device' ? 'Local-only mode never uses cloud, even when consent is checked.' : aiMode === 'Hybrid' ? 'Hybrid prefers Gemini Nano and may send this prompt to Firebase AI Logic cloud when needed.' : 'Cloud mode sends this prompt to Firebase AI Logic.'}</p>
         {aiBusy && <p className="studio-ai-status" role="status">Waiting for Firebase AI Logic response…</p>}
         {aiError && <p className="studio-ai-error" role="alert">{aiError}</p>}
         {aiReply && <div className="studio-ai-response" aria-live="polite"><div><strong>Gemini response</strong><span>{aiSource === 'on_device' ? 'Gemini Nano · on-device' : 'Firebase AI Logic · cloud'}</span></div><pre>{aiReply}</pre></div>}

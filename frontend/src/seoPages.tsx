@@ -51,7 +51,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]},
       { title: 'Firebase AI Logic and App Check', paragraphs: [
         'Firebase AI Logic provides a client SDK and a proxy for Gemini requests from a web app. XFree initializes its AI client only when its Firebase web configuration and App Check configuration are present. App Check is an abuse-protection layer for the app’s Firebase requests; it does not authenticate an AI agent or validate the correctness of an answer.',
-        'The model currently configured by this project is Gemini 3.8 Flash. Model support, quota, latency, and service availability can change. A successful request is required before XFree displays an inference-source label; configuration alone does not prove that a request will succeed.'
+        'The project currently configures gemini-3.5-flash-lite for cloud inference. Model support, quota, latency, and service availability can change. A successful request is required before XFree displays an inference-source label; configuration alone does not prove that a request will succeed.'
       ]},
       { title: 'Use the answer as a starting point', paragraphs: [
         'Treat a generated brief as an editable planning artifact. Check assumptions against the users, data, and constraints of your project. Ask for smaller deliverables when a plan is too broad, and validate technical recommendations against current documentation before adopting them.',

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { generateBuildBrief } from './ai';
+import { generateBuildBrief, userFacingAIError } from './ai';
 import { join, route } from './privacy';
 import { enqueue, listJobs, removeJob, type Job } from './workflowQueue';
 
@@ -21,16 +21,16 @@ export function WorkflowLab() {
     try {
       for (const job of await listJobs()) {
         if (job.label !== 'PUBLIC' || !route(job.input, job.label, 'Cloud').cloudAllowed) {
-          log('Queue policy denied: ' + job.id); continue;
+          log('Queue policy denied: job was not an explicitly public prompt.'); continue;
         }
-        log('Retrying public job ' + job.id);
+        log('Retrying an explicitly public queued job after fresh consent.');
         const result = await generateBuildBrief(job.input, 'Cloud', undefined, job.label);
-        setOutput(result.text); log(JSON.stringify(result.trace));
+        setOutput(result.text); log('Completed with source ' + result.source + '.');
         await removeJob(job.id);
-        log('Queue job completed; inference timestamp ' + new Date().toISOString());
+        log('Queue job completed.');
       }
-    } catch (error) { log(String(error)); }
-    finally { lock.current = false; setBusy(false); await refresh().catch(e => log(String(e))); }
+    } catch (error) { log(userFacingAIError(error)); }
+    finally { lock.current = false; setBusy(false); await refresh().catch(e => log(userFacingAIError(e))); }
   }
   useEffect(() => {
     void refresh().catch(e => log(String(e)));
@@ -59,7 +59,7 @@ export function WorkflowLab() {
       const receipt = { tool: 'count_words', count: words.length, verified: words.length > 0 };
       if (!receipt.verified) throw new Error('Tool postcondition failed');
       log(JSON.stringify(receipt)); setOutput(result.text);
-    } catch (error) { log(String(error)); }
+    } catch (error) { log(userFacingAIError(error)); }
     finally { window.clearTimeout(waitTimer); lock.current = false; setBusy(false); }
   }
   return <section className="tab-panel" aria-label="Workflow lab">

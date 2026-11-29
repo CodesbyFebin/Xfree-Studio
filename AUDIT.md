@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-11-29
 **Source:** `main` app code at `8005197`, with PRs #9–#15 merged and PR #16 updating submission documentation.
-**Hosting:** release `1795905461265000`, version `6fe7ed11073355a1`, deployed 2026-11-28 22:37 UTC from source commit `16a7a2d`. This live release does not yet include the consent and diagnostic changes merged in PR #15.
+**Hosting:** Firebase CLI reports the live channel was released 2026-11-29 at 16:40:05 project-local time, after the consent and diagnostic changes were deployed. The release/version identifiers were not captured. The public `/studio/` route loads the updated UI.
 
 ## Verified in this checkout
 
@@ -12,7 +12,7 @@
 - `npm test` passed 9/9 Firestore Emulator rules tests locally.
 - Firestore Emulator rules suite passed 9/9 tests, including owner-only Trust Gate history and denied edits.
 - A production frontend build passed from `main` with the Firebase web config and App Check site key; it prerendered 20 content pages plus Studio and generated sitemap, robots, and LLM index files. Vite reported a non-blocking Firebase SDK chunk above 500 kB.
-- Firebase Hosting release `1795905461265000` is live at `https://xfree-studio.web.app`; its Hosting version is `6fe7ed11073355a1` (35 files, 1,902,976 bytes).
+- Firebase Hosting live channel is `https://xfree-studio.web.app`; the latest release time is 2026-11-29 16:40:05 project-local time. The updated build was deployed from the authorized production configuration after PR #15.
 - After deployment, `/`, `/studio/`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/privacy/`, and `/firebase-ai/` each returned HTTP 200; the homepage canonical URL was present.
 - The public GitHub repository shows Apache-2.0 and has a project description, homepage, and Firebase/Gemini topics.
 - Rust formatting, Clippy with warnings denied, and workspace tests passed.
@@ -22,21 +22,20 @@
 
 ## Not independently verified in this audit
 
-- Current Firebase Console configuration, AI Logic provider/model availability, App Check enforcement, Auth providers, quotas, and billing plan.
-- A successful real on-device response, successful cloud response, or real Hybrid fallback. On 2026-11-29, a fresh Hybrid request against the hosted app had consent enabled and a `PREFER_ON_DEVICE` trace, but remained pending for over a minute. It produced no response, source badge, or browser console error. The Network panel was not captured, so the failing stage is still unknown.
+- A successful inference from the latest deployed build, a successful on-device response, or a real Hybrid fallback. Firebase Console currently shows four `gemini-3.8-flash` traces in its last-24-hour view: two successful and two failed, with a 50% success rate and 4.22-minute p95 latency. The successful traces predate the latest Hosting release, so they do not verify the current deployment. The latest visible failure is `DEADLINE_EXCEEDED` at about 2.97 minutes.
+- The latest deployed Hybrid request has an App Check token available, and its UI trace shows `PREFER_ON_DEVICE` with prompt-level consent enabled. That proves the client obtained a standard App Check token and selected the Hybrid route; it does not prove AI Logic accepted the token or establish the failing stage. The request has not returned a source badge. The browser Network panel was not captured.
 - A screen recording of the app functioning with an observed inference source.
 - Public video recording and Devpost submission.
 - Search ranking or any external award result.
 
-Project-owner notes in chat report that Firebase services and Hosting were configured earlier, while later Gemini requests encountered capacity and free-tier quota errors. Treat that history as context, not a new runtime verification.
+Firebase Console currently shows the project on the Spark no-cost plan. AI Logic monitoring and App Check console settings were inspected on 2026-11-29. The Firebase AI Logic App Check panel showed enforcement enabled with replay protection off; aggregate App Check metrics showed verified requests and no unverified traffic in the displayed interval. These aggregate metrics do not isolate the latest pending inference request.
 
 ## Review priorities
 
-1. Deploy the current `main` build after restoring the authorized production Firebase web configuration and App Check site key; the checkout used for this verification had no `.env.local` or production build config.
-2. Diagnose the pending Firebase AI Logic request from the browser Network panel; verify App Check and model availability in the Firebase Console.
-3. Run the 12-row manual smoke matrix and consent-off network inspection in [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md).
-4. Demonstrate at least one successful inference source from a supported browser/device and record the real demo.
-5. Finish Devpost with claims supported by observable evidence before the official deadline.
+1. Diagnose the deployed request from the browser Network panel and inspect the Firebase AI Logic trace details; the current evidence points to a provider timeout but does not establish the underlying cause.
+2. Run the consent-off network inspection and remaining smoke matrix in [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md).
+3. Demonstrate a successful response and visible inference source on the current deployed build, including a true on-device result if claiming hybrid/offline behavior.
+4. Record and review the real under-three-minute demo, then complete Devpost with claims supported by observable evidence before the official deadline.
 
 ## Known code boundaries
 

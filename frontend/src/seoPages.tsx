@@ -59,7 +59,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]}
     ],
     faqs: [
-      { question: 'Which Gemini model does XFree use?', answer: 'The current Firebase AI Logic configuration names gemini-3.8-flash for cloud inference. Google may update supported models and availability over time.' },
+      { question: 'Which Gemini model does XFree use?', answer: 'The current Firebase AI Logic configuration names gemini-3.5-flash-lite for cloud inference. Google may update supported models and availability over time.' },
       { question: 'Does every Gemini request run locally?', answer: 'No. Local-only requests require supported Gemini Nano availability. Hybrid can use Firebase cloud only after explicit prompt consent. Cloud-only also requires consent; without it, cloud is denied. ' },
       { question: 'Does App Check prove a model response is trustworthy?', answer: 'No. App Check helps protect Firebase resources from unauthorized clients. It does not prove agent identity, guarantee model accuracy, or replace human review.' }
     ], related: ['/features/xfree-studio','/features/hybrid-ai','/features/firebase-ai-logic','/tools/ai-project-brief-generator']
@@ -121,7 +121,7 @@ export const SEO_PAGES: SEOPage[] = [
     answer: 'XFree initializes Firebase AI Logic with its Firebase app and App Check configuration, then selects a Gemini inference mode for a project-brief request. Cloud requests use the Firebase AI Logic proxy; successful results display their reported inference source.',
     sections: [
       { title: 'Client SDK and model selection', paragraphs: [
-        'The web app uses the Firebase JavaScript SDK AI module. Its current cloud model identifier is gemini-3.8-flash, while its inference mode can request on-device only, prefer on-device with cloud fallback, or use cloud only. The actual response source is read from the SDK response rather than inferred from the selected preference.',
+        'The web app uses the Firebase JavaScript SDK AI module. Its current cloud model identifier is gemini-3.5-flash-lite, while its inference mode can request on-device only, prefer on-device with cloud fallback, or use cloud only. The actual response source is read from the SDK response rather than inferred from the selected preference.',
         'The generated task is a build brief. The prompt asks Gemini for an outcome, a small MVP, a build sequence, and risks. This is a product-planning flow, not a generic agent tool runner, a source-code review service, or an automatic deployment system.'
       ]},
       { title: 'App Check and cloud requests', paragraphs: [
@@ -376,7 +376,7 @@ export const SEO_PAGES: SEOPage[] = [
       ]},
       { title: 'Gemini through Firebase AI Logic', paragraphs: [
         'The cloud model runs as a hosted service reached through Firebase AI Logic. It avoids local model downloads but requires an internet connection and is governed by Firebase project configuration, service quotas, and current model availability. The prompt is processed through the cloud path.',
-        'XFree currently configures gemini-3.8-flash for cloud requests. Check current Firebase model documentation before changing the identifier or relying on a model’s lifecycle, feature set, or quota.'
+        'XFree currently configures gemini-3.5-flash-lite for cloud requests. Check current Firebase model documentation before changing the identifier or relying on a model’s lifecycle, feature set, or quota.'
       ]},
       { title: 'How to select a path', paragraphs: [
         'Use Local only when the prompt must stay on the device and the browser has prepared the on-device model. Use Cloud when a hosted model is intended. Use Hybrid when you prefer local execution and explicitly consent to a possible prompt transfer to Firebase AI Logic.',

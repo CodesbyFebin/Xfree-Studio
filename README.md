@@ -2,7 +2,7 @@
 
 Turn a rough software idea into a focused build brief, then scaffold, edit, and preview a starter project. The AI assistant uses Firebase AI Logic with explicit local, hybrid, and cloud modes. Cloud processing is denied until the user opts in for that prompt.
 
-> **Status:** Hackathon prototype. The latest frontend build, including the per-prompt consent and App Check diagnostic changes, is deployed on Firebase Hosting. A successful inference from this deployed build has not yet been verified. Firebase AI Logic monitoring has older successful and failed traces; the newest visible request failed with `DEADLINE_EXCEEDED`. Cloud processing is opt-in for each prompt; consent defaults off.
+> **Status:** Hackathon prototype. The latest frontend build is deployed on Firebase Hosting. A Cloud-only request to Firebase AI Logic's `gemini-3.5-flash-lite` completed successfully and the UI showed its `in_cloud` source in 2.936 seconds. Gemini Nano/on-device inference is not yet verified. Cloud processing is opt-in for each prompt; consent defaults off.
 
 ## Architecture
 
@@ -20,8 +20,8 @@ Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+
 ## Demo
 
 - **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
-- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. The deployed app fixes are in `8005197`; GitHub Verify and Security checks passed on that revision. The readiness documentation was refreshed in PR #17. The latest Firebase Hosting live-channel release was published 2026-11-29 at 16:40:05 (project local time) from the updated production build.
-- **AI evidence:** The Firebase AI Logic console shows two successful and two failed `gemini-3.8-flash` traces in its last-24-hour view (50% success; p95 latency 4.22 minutes). Those traces predate the latest Hosting release, so they do not verify inference from the deployed build. The latest visible Hybrid trace failed with `DEADLINE_EXCEEDED`; no current-build response or inference-source badge has been verified. A demo video must show a completed response and the source reported by the SDK.
+- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. Current `main` includes the Nano gesture fix (PR #19), Flash-Lite cloud model (PR #20), and classified provider errors with manual retry messaging. Verify and Security passed for PR #20; the error-message change is in review.
+- **AI evidence:** A consented Cloud-only request on the live build returned generated text with the SDK-reported source `in_cloud` in 2.936 seconds. Earlier `gemini-3.8-flash` requests timed out; this Cloud success verifies the lighter model path. No on-device Gemini Nano response has been observed. A demo video must show actual inference sources rather than infer them from the selected mode.
 - **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
 
 ## Project readiness

@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, Bell, BrainCircuit, Check, Cloud, Code2, FileText, Folder, Globe, Grid2X2, Keyboard, Link2, Menu, Mic, Paperclip, PenLine, Settings, ShieldCheck, Sparkles, Volume2, WandSparkles, X, Zap } from 'lucide-react';
-import { generateBuildBrief, prepareOnDeviceModel, type AIChoice, type InferenceSource } from './ai';
+import { generateBuildBrief, prepareOnDeviceModel, userFacingAIError, type AIChoice, type InferenceSource } from './ai';
 import { route, type RoutingTrace } from './privacy';
 import { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
 import { checkAppCheckToken, type AppCheckDiagnostic } from './firebaseApp';
@@ -89,7 +89,7 @@ function App() {
         ? 'Completed on-device. Your prompt stayed on this device.'
         : 'Completed with the Firebase AI Logic cloud model.');
     } catch (error) {
-      setReply(error instanceof Error ? error.message : 'The build brief could not be generated.');
+      setReply(userFacingAIError(error));
       setNotice(!decision.cloudAllowed ? 'Private execution failed closed. No cloud fallback.' : hybridAIReady
         ? 'Check App Check, Firebase AI Logic setup, and network access, then try again.'
         : 'Add the Firebase web config and App Check site key, then enable AI Logic in the Firebase Console.');

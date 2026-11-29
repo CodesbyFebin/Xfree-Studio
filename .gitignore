@@ -3,6 +3,7 @@ target/
 backend/target/
 frontend/node_modules/
 frontend/dist/
+.firebase/
 *.log
 
 # Secrets and local state

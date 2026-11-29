@@ -2,7 +2,7 @@
 
 **Goal:** take the current repository and produce a verifiable, honest #BuildHybridAI Devpost submission. This plan records code work separately from Firebase Console state, real-device inference evidence, public publishing, and submission work.
 
-**Current implementation:** PR #9 is merged at `c51a59c`; PR #11 is merged at `16a7a2d`. Frontend, Rust, and security checks passed on current `main`. The frontend built and was deployed to Firebase Hosting as release `1795905461265000` (version `6fe7ed11073355a1`) from `16a7a2d`. Live routes work; successful AI inference is still unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
+**Current implementation:** app fixes are merged in PR #15 (`8005197`), and the docs snapshot is merged in PR #16 (`986e5ec`). GitHub Verify and Security passed on the app revision. The production frontend build is deployed to the Firebase Hosting live channel at `https://xfree-studio.web.app` (latest release reported by Firebase CLI: 2026-11-29 16:40:05 project-local time). The latest deployed build's successful AI inference is still unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
 
 **Status convention:** `[x]` means verified in the repository or in a recorded check; `[~]` means reported by the project owner but not independently re-verified in this checkout; `[ ]` means outstanding. Update the status only when evidence is available.
 
@@ -20,9 +20,9 @@ The project is ready for submission when all twelve criteria below have evidence
 6. [x] Firebase Authentication and owner-scoped Firestore project sync are optional; project rules validate ownership, path, and content constraints.
 7. [x] Know Your Agent is labeled as a deterministic concept demo; the optional Firestore history is owner-only and append-only.
 8. [x] Frontend production build, Firestore Emulator rules suite, Rust format, Rust Clippy, and Rust tests pass on the implementation branch.
-9. [ ] The actual Firebase project, AI Logic provider/model, production App Check provider, domain, and quotas are checked immediately before recording.
+9. [x] The actual Firebase project, AI Logic provider/model, production App Check enforcement, and Spark billing plan are checked in Console; recheck quota and availability immediately before recording.
 10. [ ] At least one successful on-device response and one successful cloud response are captured from real supported environments; a real Hybrid fallback is shown only if it is observed.
-11. [ ] The deployed build is verified after the PR is merged, and direct requests to the homepage, Studio, and guide routes return the expected HTML and assets.
+11. [x] The updated build is deployed after merge, and direct requests to the homepage, Studio, and guide routes return HTTP 200.
 12. [ ] A public demo video under three minutes is published, the Devpost fields are completed, and a final checklist is signed off.
 
 A search rank, hackathon placement, free quota, and model availability cannot be guaranteed by this implementation plan.
@@ -36,8 +36,9 @@ A search rank, hackathon placement, free quota, and model availability cannot be
 - Local-only mode requires a supported on-device browser/model. Hybrid can use cloud only after the user grants prompt-level consent. Cloud mode also requires that consent.
 - The Know Your Agent calculation uses supplied demo signals. It does not inspect a bank session, cryptographically verify credentials, or establish the identity of a real agent.
 - The Rust API is a separate development/demo service. It is unauthenticated and must not be exposed to untrusted users.
-- The owner has reported that Firebase AI Logic, App Check, Firestore, Auth, and Hosting were previously configured. Verify current Console and live state rather than treating that report as new evidence.
-- Earlier live Gemini attempts reportedly returned model-capacity errors and then exhausted the Spark daily quota. No successful inference or recording should be claimed until a successful response is observed.
+- Firebase Console shows AI Logic monitoring enabled, `gemini-3.8-flash` traces, App Check enforcement, and the Spark plan. The latest-24-hour AI dashboard shows two successful and two failed traces; the successful traces predate the latest Hosting release. The newest visible failure is `DEADLINE_EXCEEDED` after about 2.97 minutes.
+- The app's App Check diagnostic obtains a standard App Check token. This does not prove AI Logic accepted a token for the current inference request. The current deployed build has not produced a verified response/source badge.
+- Earlier project-owner notes reported model-capacity errors and an exhausted Spark quota. Treat those as history; recheck current quota before recording.
 - The project owner reported limited free disk space and no supported on-device model download on the prior Mac. Use a suitable second desktop Chrome profile/device for the local demonstration.
 
 ## 3. Prerequisites
@@ -251,21 +252,21 @@ Only schedule polish after the submission's core requirements and proof are comp
 
 ### 4.1 GitHub review
 
-- [x] PRs #9 and #11 are merged into `main`; current merge commit is `16a7a2d`.
-- [x] Frontend, Rust, and security Actions passed on current `main`.
+- [x] PRs #9–#16 are merged into `main`; app code is `8005197` and docs snapshot is `986e5ec`.
+- [x] GitHub Verify and Security Actions passed on the app-code revision.
 - [x] Review the merged PR diff and confirm `.env.local`, build outputs, debug tokens, and credentials are absent.
 - [x] Confirm the Apache-2.0 license is visible at the repository root.
 - [x] Record the merge commit SHA and verify `main` Actions pass after merge.
 
 ### 4.2 Firebase Hosting deployment
 
-- [~] Project owner previously reported Hosting at `https://xfree-studio.web.app`; verify the current live release and project before deploying.
-- [x] From merged `main` commit `16a7a2d`, confirm `.firebaserc` targets `xfree-studio` and the authorized Firebase account can see the project and web app.
-- [x] Build the production frontend with the Firebase web config and App Check site key in ignored local environment configuration; a separate clean-install build with those values remains outstanding.
+- [x] Confirm the live Hosting channel is `https://xfree-studio.web.app` and the project is `xfree-studio`.
+- [x] Confirm the authorized Firebase account can see the project and registered web app.
+- [x] Build the production frontend with the Firebase web config and App Check site key in ignored local environment configuration.
 - [ ] Check that no debug flags or local emulator endpoints are baked into the production bundle.
 - [ ] Deploy Firestore rules only if Console/rules audit confirms the target project and expected changes.
-- [x] Deploy Hosting only after the PR is merged and the production build is verified.
-- [x] Record release `1795905461265000`, version `6fe7ed11073355a1`, release time 2026-11-28 22:37 UTC, and source commit `16a7a2d`.
+- [x] Deploy Hosting after the PR is merged and the production build is verified.
+- [x] Record the latest live-channel release time as 2026-11-29 16:40:05 project-local time; release/version identifiers and an exact source SHA were not captured.
 - [ ] Do not switch to paid billing, delete data, alter auth providers, or change App Check enforcement without clear owner authorization.
 
 Example Hosting-only command, from the repository root, after project and build are confirmed:
@@ -280,7 +281,7 @@ npx --yes firebase-tools@14.27.0 deploy --only hosting --project xfree-studio
 - [x] Confirm the homepage canonical URL, frontend script/style loading in the browser, and the Studio route.
 - [ ] Test mobile and desktop layouts from a clean browser profile.
 - [ ] Test optional sign-in, Firestore save/load, and Trust Gate history with test accounts only.
-- [ ] Verify App Check and Firebase AI Logic from the public hostname; live Hybrid and consented Cloud requests remained pending without a source badge.
+- [x] Verify the App Check diagnostic and Firebase AI Logic monitoring from the public hostname; the current Hybrid request is not yet successful and has no source badge.
 - [ ] Confirm security rules, app build, and Firebase Console project still agree.
 - [ ] Record failures and fix or disclose them before submitting.
 

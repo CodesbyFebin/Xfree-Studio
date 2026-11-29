@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, Bell, BrainCircuit, Check, Cloud, Code2, FileText, Folder, Globe, Grid2X2, Keyboard, Link2, Menu, Mic, Paperclip, PenLine, Settings, ShieldCheck, Sparkles, Volume2, WandSparkles, X, Zap } from 'lucide-react';
-import type { AIChoice, InferenceSource } from './ai';
+import { generateBuildBrief, prepareOnDeviceModel, type AIChoice, type InferenceSource } from './ai';
 import { route, type RoutingTrace } from './privacy';
 import { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
 import { checkAppCheckToken, type AppCheckDiagnostic } from './firebaseApp';
@@ -79,7 +79,6 @@ function App() {
       setNotice('Still waiting after 20 seconds. App Check, model availability, or network access may be blocking the request. It is still running; do not send it again yet.');
     }, 20_000);
     try {
-      const { generateBuildBrief } = await import('./ai');
       const result = await generateBuildBrief(text, mode, (progress) => {
         setNotice(`Preparing the on-device model · ${Math.round(progress * 100)}%`);
       }, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY');
@@ -121,7 +120,6 @@ function App() {
     setPreparing(true);
     setNotice('Preparing Gemini Nano. First-time setup may download the local model.');
     try {
-      const { prepareOnDeviceModel } = await import('./ai');
       await prepareOnDeviceModel((progress) => setNotice(`Preparing Gemini Nano · ${Math.round(progress * 100)}%`));
       setNotice('Gemini Nano is ready. Choose Device for private-only inference or Hybrid to allow cloud fallback.');
     } catch (error) {
@@ -165,7 +163,7 @@ function App() {
             <div className="emblem" aria-label="Xfree emblem"><span className="emblem-left">X</span><span className="emblem-right">X</span><span className="emblem-core"/></div>
             <div className="orb-caption">LISTENING · THINKING · DOING</div>
           </div>
-          <div className="greeting"><h1>Build ideas into <em>better briefs.</em></h1><p aria-live="polite">{reply}</p>{trace && <details open><summary>Hybrid Trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'}</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={diagnoseAppCheck}>{checkingAppCheck ? 'Checking App Check…' : 'Check App Check'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Chrome desktop 139+ supports on-device inference'}</span></div></div>
+          <div className="greeting"><h1>Build ideas into <em>better briefs.</em></h1><p aria-live="polite">{reply}</p>{trace && <details open><summary>Hybrid Trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'}</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={diagnoseAppCheck}>{checkingAppCheck ? 'Checking App Check…' : 'Check App Check'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Prepare Gemini Nano first for local inference · Chrome desktop 139+'}</span></div></div>
           <div className="voice-row"><button className="round-control" aria-label="Start or stop voice recognition" disabled={!publicInput} onClick={speak}><Mic size={32}/></button><div className={'waveform ' + (listening ? 'is-listening' : '')} aria-hidden="true">{Array.from({length:59},(_,i)=><span key={i} style={{height: (7 + Math.abs(Math.sin(i*1.7)*Math.cos(i*.34))*50)+'px'}} />)}</div><button className="round-control" aria-label="Use keyboard" onClick={() => document.getElementById('command-input')?.focus()}><Keyboard size={28}/></button></div>
           <div className="voice-caption">{listening ? 'Listening… tap to stop' : 'Tap to speak'}<small>{listening ? 'Microphone is active' : 'or type your request below'}</small></div>
           <div className="suggestions">{suggestions.map(({icon:Icon,label})=><button key={label} onClick={() => {setPrompt(label);setNotice('Prompt ready. Choose Hybrid, Device, or Cloud, then send it.');}}><Icon size={19}/>{label}</button>)}</div>

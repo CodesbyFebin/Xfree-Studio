@@ -56,7 +56,7 @@ Restate the value: a clear first step for a builder, with a visible choice about
 
 ## Verified readiness snapshot — 2026-11-29
 
-- **Source repository:** [CodesbyFebin/Xfree-Studio](https://github.com/CodesbyFebin/Xfree-Studio), public with Apache-2.0. PRs #9–#20 are merged; PR #21 updates error messaging and this evidence snapshot. Verify and Security passed on PR #20.
+- **Source repository:** [CodesbyFebin/Xfree-Studio](https://github.com/CodesbyFebin/Xfree-Studio), public with Apache-2.0. PRs #9–#21 are merged. Verify and Security passed on the current app changes.
 - **Live demo:** [xfree-studio.web.app](https://xfree-studio.web.app). The live build includes prompt-level cloud consent, App Check diagnostics, the Nano user-gesture fix, and the Flash-Lite cloud model. The homepage, Studio, sitemap, robots, LLM index, privacy page, and Firebase AI page returned HTTP 200 after deployment.
 - **Build:** production frontend build passed with the authorized Firebase web config and App Check site key; it generated the SEO pages, sitemap, robots file, and LLM index. Vite reports a non-blocking warning for the Firebase SDK chunk size.
 - **Firebase account/project:** project `xfree-studio` is on the Spark no-cost plan. Firebase AI Logic monitoring is enabled for the registered `XFree Studio Web` app. The AI Logic App Check panel showed enforcement enabled and replay protection off; aggregate App Check metrics showed verified requests and no unverified traffic in the displayed interval. The successful live Cloud-only response separately confirms the AI Logic path works.

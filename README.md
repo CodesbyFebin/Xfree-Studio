@@ -20,7 +20,7 @@ Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+
 ## Demo
 
 - **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
-- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. Current `main` includes the Nano gesture fix (PR #19), Flash-Lite cloud model (PR #20), and classified provider errors with manual retry messaging. Verify and Security passed for PR #20; the error-message change is in review.
+- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. Current `main` includes the Nano gesture fix (PR #19), Flash-Lite cloud model (PR #20), and classified provider errors with manual retry messaging (PR #21). Verify and Security checks passed, and the current build is deployed.
 - **AI evidence:** A consented Cloud-only request on the live build returned generated text with the SDK-reported source `in_cloud` in 2.936 seconds. Earlier `gemini-3.8-flash` requests timed out; this Cloud success verifies the lighter model path. No on-device Gemini Nano response has been observed. A demo video must show actual inference sources rather than infer them from the selected mode.
 - **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
 

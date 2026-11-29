@@ -1,7 +1,7 @@
 # XFree Studio repository audit
 
 **Snapshot:** 2026-11-29
-**Source:** `main` app code at `8005197`, with PRs #9–#15 merged and PR #16 updating submission documentation.
+**Source:** `main` app code at `8005197`, with app fixes in PR #15 and readiness documentation updated through PR #17.
 **Hosting:** Firebase CLI reports the live channel was released 2026-11-29 at 16:40:05 project-local time, after the consent and diagnostic changes were deployed. The release/version identifiers were not captured. The public `/studio/` route loads the updated UI.
 
 ## Verified in this checkout

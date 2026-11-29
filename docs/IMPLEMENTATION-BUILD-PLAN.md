@@ -2,7 +2,7 @@
 
 **Goal:** take the current repository and produce a verifiable, honest #BuildHybridAI Devpost submission. This plan records code work separately from Firebase Console state, real-device inference evidence, public publishing, and submission work.
 
-**Current implementation:** app fixes are merged in PR #15 (`8005197`), and the docs snapshot is merged in PR #16 (`986e5ec`). GitHub Verify and Security passed on the app revision. The production frontend build is deployed to the Firebase Hosting live channel at `https://xfree-studio.web.app` (latest release reported by Firebase CLI: 2026-11-29 16:40:05 project-local time). The latest deployed build's successful AI inference is still unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
+**Current implementation:** app fixes are merged in PR #15 (`8005197`); readiness docs were refreshed in PR #17. GitHub Verify and Security passed on the app revision. The production frontend build is deployed to the Firebase Hosting live channel at `https://xfree-studio.web.app` (latest release reported by Firebase CLI: 2026-11-29 16:40:05 project-local time). The latest deployed build's successful AI inference is still unverified. See [the repository audit](../AUDIT.md) for the evidence snapshot.
 
 **Status convention:** `[x]` means verified in the repository or in a recorded check; `[~]` means reported by the project owner but not independently re-verified in this checkout; `[ ]` means outstanding. Update the status only when evidence is available.
 

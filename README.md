@@ -20,7 +20,7 @@ Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+
 ## Demo
 
 - **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
-- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. The app fixes are in `8005197` and the current docs snapshot is `986e5ec` (2026-11-29); GitHub Verify and Security checks passed on the app revision. The latest Firebase Hosting live-channel release was published 2026-11-29 at 16:40:05 (project local time) from the updated production build.
+- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. The deployed app fixes are in `8005197`; GitHub Verify and Security checks passed on that revision. The readiness documentation was refreshed in PR #17. The latest Firebase Hosting live-channel release was published 2026-11-29 at 16:40:05 (project local time) from the updated production build.
 - **AI evidence:** The Firebase AI Logic console shows two successful and two failed `gemini-3.8-flash` traces in its last-24-hour view (50% success; p95 latency 4.22 minutes). Those traces predate the latest Hosting release, so they do not verify inference from the deployed build. The latest visible Hybrid trace failed with `DEADLINE_EXCEEDED`; no current-build response or inference-source badge has been verified. A demo video must show a completed response and the source reported by the SDK.
 - **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
 

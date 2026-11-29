@@ -56,11 +56,11 @@ Restate the value: a clear first step for a builder, with a visible choice about
 
 ## Verified readiness snapshot — 2026-11-29
 
-- **Source repository:** [CodesbyFebin/Xfree-Studio](https://github.com/CodesbyFebin/Xfree-Studio), public with Apache-2.0. PRs #9 and #11 are merged; `main` is at `16a7a2d`. GitHub verification and security workflows passed on this commit.
-- **Live demo:** [xfree-studio.web.app](https://xfree-studio.web.app). Firebase Hosting release `1795905461265000` (version `6fe7ed11073355a1`) was published on 2026-11-28 at 22:37 UTC from source commit `16a7a2d`. The home page, Studio, sitemap, robots, LLM index, privacy page, and Firebase AI page returned HTTP 200 after deployment.
-- **Build:** production build passed with the authorized project's public Firebase web configuration and App Check site key. It generated the SEO pages, sitemap, robots file, and LLM index. The bundle has a non-blocking warning for the Firebase SDK chunk size.
+- **Source repository:** [CodesbyFebin/Xfree-Studio](https://github.com/CodesbyFebin/Xfree-Studio), public with Apache-2.0. PRs #9–#15 are merged; the current application code on `main` is `8005197`. GitHub Verify and Security workflows passed on this commit.
+- **Live demo:** [xfree-studio.web.app](https://xfree-studio.web.app). Firebase Hosting release `1795905461265000` (version `6fe7ed11073355a1`) was published on 2026-11-28 at 22:37 UTC from source commit `16a7a2d`. The home page, Studio, sitemap, robots, LLM index, privacy page, and Firebase AI page returned HTTP 200 after deployment. The current main code has not yet been deployed.
+- **Build:** current frontend production build passed and generated the SEO pages, sitemap, robots file, and LLM index. Vite reports a non-blocking warning for the Firebase SDK chunk size. This local checkout had no production `.env.local` or App Check key, so its build was not used to update Hosting.
 - **Firebase account/project:** the Firebase CLI, using the account authorized for this project, lists active project `xfree-studio` and its registered web app. Current App Check enforcement, AI Logic model availability, quotas, and billing state have not been independently checked in Console during this submission pass.
-- **Inference evidence:** no successful inference is claimed. In the deployed app, a harmless Hybrid request and consented Cloud request in the in-app browser remained pending for about a minute; a separate consented Cloud request in Brave remained pending for about 50 seconds. None produced a result or source badge. No local on-device run or real cloud fallback was captured.
+- **Inference evidence:** no successful inference is claimed. On 2026-11-29, a harmless Hybrid request on the hosted app with consent enabled produced a `PREFER_ON_DEVICE` trace but remained pending for over a minute. It returned no answer or source badge and produced no browser console error. No Network-panel status was captured. No local on-device run or real cloud fallback was captured.
 - **Video and entry:** no demo video has been recorded or published, and no Devpost submission has been made.
 - **Official deadline:** November 30, 2026 at 2:00 p.m. Pacific Time (December 1, 2026 at 3:30 a.m. India time), per the [official rules](https://firebasehybridaihackathon.devpost.com/rules). Recheck the event page before final submission.
 
@@ -73,7 +73,8 @@ Restate the value: a clear first step for a builder, with a visible choice about
 - [ ] Verify the consent-off privacy boundary in the browser network panel.
 - [ ] Verify a successful on-device response and a successful consented cloud response. Verify a real fallback only if observed on an unsupported environment.
 - [ ] Verify optional Auth and Firestore sync with two accounts and confirm cross-user access is denied.
-- [x] Run the production build and deploy the frontend to Firebase Hosting; the full inference demo remains unverified.
+- [ ] Deploy the current `main` frontend to Firebase Hosting using the production Firebase web config and App Check site key; the currently hosted build predates PR #15.
+- [x] Run a current production build; the full inference demo remains unverified.
 - [x] Check homepage, Studio, sitemap, robots, LLM index, and representative pre-rendered pages after deployment.
 - [x] Confirm the public GitHub repository shows the Apache-2.0 license and project details.
 - [ ] Upload a Public YouTube demo with English audio or subtitles, no longer than three minutes, and link it in the Devpost entry.

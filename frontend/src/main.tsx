@@ -4,6 +4,7 @@ import { ArrowRight, Bell, BrainCircuit, Check, Cloud, Code2, FileText, Folder, 
 import type { AIChoice, InferenceSource } from './ai';
 import { route, type RoutingTrace } from './privacy';
 import { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
+import { checkAppCheckToken, type AppCheckDiagnostic } from './firebaseApp';
 import './style.css';
 import { Landing } from './Landing';
 import './landing.css';
@@ -51,6 +52,7 @@ function App() {
   const [briefIdea, setBriefIdea] = useState('');
   const [sending, setSending] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  const [checkingAppCheck, setCheckingAppCheck] = useState(false);
   const [inferenceSource, setInferenceSource] = useState<InferenceSource | null>(null);
   const recognition = useRef<SpeechAPI | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -58,8 +60,11 @@ function App() {
   async function send(value = prompt) {
     const text = value.trim();
     if (!text || sending) return;
+    const cloudConsent = publicInput;
+    // Consent applies to this request only; the next prompt must opt in again.
+    setPublicInput(false);
     setPrompt(text);
-    const decision = route(text, publicInput ? 'PUBLIC' : 'LOCAL_ONLY', mode);
+    const decision = route(text, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY', mode);
     setTrace(decision);
     setBriefIdea(decision.cloudAllowed ? text : '');
     setSending(true);
@@ -70,11 +75,14 @@ function App() {
       : mode === 'On-device'
         ? 'On-device only. Your prompt will not be sent to the cloud.'
         : 'Cloud only. Your prompt will be sent to Firebase AI Logic.');
+    const waitTimer = window.setTimeout(() => {
+      setNotice('Still waiting after 20 seconds. App Check, model availability, or network access may be blocking the request. It is still running; do not send it again yet.');
+    }, 20_000);
     try {
       const { generateBuildBrief } = await import('./ai');
       const result = await generateBuildBrief(text, mode, (progress) => {
         setNotice(`Preparing the on-device model · ${Math.round(progress * 100)}%`);
-      }, publicInput ? 'PUBLIC' : 'LOCAL_ONLY');
+      }, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY');
       setTrace(result.trace);
       setReply(result.text);
       setInferenceSource(result.source);
@@ -87,7 +95,25 @@ function App() {
         ? 'Check App Check, Firebase AI Logic setup, and network access, then try again.'
         : 'Add the Firebase web config and App Check site key, then enable AI Logic in the Firebase Console.');
     } finally {
+      window.clearTimeout(waitTimer);
       setSending(false);
+    }
+  }
+  async function diagnoseAppCheck() {
+    if (checkingAppCheck || sending || preparing) return;
+    setCheckingAppCheck(true);
+    setNotice('Checking App Check token availability. No prompt is sent, and the token is never shown.');
+    try {
+      const result: AppCheckDiagnostic = await checkAppCheckToken();
+      const messages: Record<AppCheckDiagnostic, string> = {
+        available: 'App Check token is available. This does not verify Firebase AI Logic or model access.',
+        failed: 'App Check token request failed. Check the reCAPTCHA Enterprise key, allowed domain, and browser restrictions.',
+        'timed-out': 'App Check token request timed out after 8 seconds. Check reCAPTCHA Enterprise and network access.',
+        'not-configured': 'App Check is not configured in this build.',
+      };
+      setNotice(messages[result]);
+    } finally {
+      setCheckingAppCheck(false);
     }
   }
   async function prepareDevice() {
@@ -139,7 +165,7 @@ function App() {
             <div className="emblem" aria-label="Xfree emblem"><span className="emblem-left">X</span><span className="emblem-right">X</span><span className="emblem-core"/></div>
             <div className="orb-caption">LISTENING · THINKING · DOING</div>
           </div>
-          <div className="greeting"><h1>Build ideas into <em>better briefs.</em></h1><p aria-live="polite">{reply}</p>{trace && <details open><summary>Hybrid Trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'}</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Chrome desktop 139+ supports on-device inference'}</span></div></div>
+          <div className="greeting"><h1>Build ideas into <em>better briefs.</em></h1><p aria-live="polite">{reply}</p>{trace && <details open><summary>Hybrid Trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'}</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={diagnoseAppCheck}>{checkingAppCheck ? 'Checking App Check…' : 'Check App Check'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Chrome desktop 139+ supports on-device inference'}</span></div></div>
           <div className="voice-row"><button className="round-control" aria-label="Start or stop voice recognition" disabled={!publicInput} onClick={speak}><Mic size={32}/></button><div className={'waveform ' + (listening ? 'is-listening' : '')} aria-hidden="true">{Array.from({length:59},(_,i)=><span key={i} style={{height: (7 + Math.abs(Math.sin(i*1.7)*Math.cos(i*.34))*50)+'px'}} />)}</div><button className="round-control" aria-label="Use keyboard" onClick={() => document.getElementById('command-input')?.focus()}><Keyboard size={28}/></button></div>
           <div className="voice-caption">{listening ? 'Listening… tap to stop' : 'Tap to speak'}<small>{listening ? 'Microphone is active' : 'or type your request below'}</small></div>
           <div className="suggestions">{suggestions.map(({icon:Icon,label})=><button key={label} onClick={() => {setPrompt(label);setNotice('Prompt ready. Choose Hybrid, Device, or Cloud, then send it.');}}><Icon size={19}/>{label}</button>)}</div>

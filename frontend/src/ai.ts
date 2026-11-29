@@ -27,10 +27,10 @@ const modeByChoice = {
   Cloud: InferenceMode.ONLY_IN_CLOUD,
 } as const;
 
-function createModel(choice: AIChoice, cloudPreferred = false) {
+function createModel(choice: AIChoice) {
   if (!ai) throw new Error('Add the Firebase web config and App Check site key to enable AI.');
   return getGenerativeModel(ai, {
-    mode: cloudPreferred ? InferenceMode.PREFER_IN_CLOUD : modeByChoice[choice],
+    mode: modeByChoice[choice],
     inCloudParams: {
       model: 'gemini-3.8-flash',
       generationConfig: { maxOutputTokens: 700, temperature: 0.45 },
@@ -63,7 +63,7 @@ export async function generateBuildBrief(
 ): Promise<BuildBrief> {
   const trace = route(idea, label, choice);
   const effective = trace.cloudAllowed ? choice : 'On-device';
-  const model = createModel(effective, trace.mode === 'PREFER_IN_CLOUD');
+  const model = createModel(effective);
   const started = performance.now();
 
   if (effective !== 'Cloud') {

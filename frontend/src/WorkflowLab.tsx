@@ -15,6 +15,8 @@ export function WorkflowLab() {
   async function refresh() { setJobs(await listJobs()); }
   async function recover() {
     if (lock.current || !navigator.onLine) return;
+    if (!allow) { log('Retry blocked: enable explicit consent for the queued public prompt(s).'); return; }
+    setAllow(false);
     lock.current = true; setBusy(true);
     try {
       for (const job of await listJobs()) {
@@ -32,15 +34,17 @@ export function WorkflowLab() {
   }
   useEffect(() => {
     void refresh().catch(e => log(String(e)));
-    const online = () => { void recover(); };
-    window.addEventListener('online', online);
-    return () => window.removeEventListener('online', online);
+    // Queued public prompts require a fresh, user-initiated retry after reconnect.
+    // Never transmit queued prompt text automatically on the browser's online event.
   }, []);
   async function run() {
     if (lock.current || !input.trim()) return;
+    const cloudConsent = allow;
+    setAllow(false);
     lock.current = true; setBusy(true); setEvents([]); setOutput('');
+    const waitTimer = window.setTimeout(() => log('Still waiting after 20 seconds. The request is still running; do not start another one yet.'), 20_000);
     try {
-      const decision = route(input, allow ? 'PUBLIC' : 'LOCAL_ONLY', 'Hybrid');
+      const decision = route(input, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY', 'Hybrid');
       const label = join([decision.label]);
       log('Input classification: ' + decision.label + '; downstream label: ' + label);
       const policy = route(input, label, 'Hybrid');
@@ -56,16 +60,16 @@ export function WorkflowLab() {
       if (!receipt.verified) throw new Error('Tool postcondition failed');
       log(JSON.stringify(receipt)); setOutput(result.text);
     } catch (error) { log(String(error)); }
-    finally { lock.current = false; setBusy(false); }
+    finally { window.clearTimeout(waitTimer); lock.current = false; setBusy(false); }
   }
   return <section className="tab-panel" aria-label="Workflow lab">
     <h1>Hybrid Workflow Lab</h1>
     <p>Fixed executable workflow · private by default</p>
     <textarea aria-label="Workflow input" rows={4} value={input} disabled={busy} onChange={e => setInput(e.target.value)} style={{width:'100%'}}/>
-    <label><input type="checkbox" checked={allow} disabled={busy} onChange={e => setAllow(e.target.checked)}/> Explicit PUBLIC consent</label>
+    <label><input type="checkbox" checked={allow} disabled={busy} onChange={e => setAllow(e.target.checked)}/> Explicit consent for this prompt (or the queued prompt(s) when retrying)</label>
     <ol><li>Classify input</li><li>Propagate label and route inference</li><li>Execute local word-count tool</li></ol>
     <button disabled={busy} onClick={() => void run()}>Run workflow</button>
-    <button disabled={busy || !jobs.length} onClick={() => void recover()}>Retry public queue ({jobs.length})</button>
+    <button disabled={busy || !jobs.length || !allow} onClick={() => void recover()}>Retry public queue ({jobs.length})</button>
     <button disabled={busy || !jobs.length} onClick={async () => { try { for (const job of await listJobs()) await removeJob(job.id); await refresh(); } catch(e) { log(String(e)); } }}>Clear queue</button>
     <p>Only explicitly public jobs are persisted. Private failures are not queued.</p>
     <h2>Hybrid Trace</h2><pre aria-live="polite" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{events.join('\n')}</pre>

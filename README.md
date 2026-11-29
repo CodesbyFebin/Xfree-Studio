@@ -20,7 +20,7 @@ Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+
 ## Demo
 
 - **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
-- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0, default branch `main` at `b2beb08` (2026-11-29). GitHub Verify and Security workflows passed on this revision. The Firebase Hosting frontend release `1795905461265000` was built from app code at `16a7a2d` (2026-11-28); later main commits are documentation updates.
+- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. The current app code is `8005197` (2026-11-29); GitHub Verify and Security workflows passed on that revision. The Firebase Hosting release `1795905461265000` is still built from app code at `16a7a2d` (2026-11-28); the newer consent and diagnostic fixes on `main` have not yet been deployed.
 - **AI evidence:** No successful local, cloud, or hybrid inference is claimed. Recent live Hybrid and consented Cloud attempts remained pending and returned neither an answer nor an inference-source badge. A demo video must show a completed response and the source reported by the SDK.
 - **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
 

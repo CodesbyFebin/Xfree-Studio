@@ -1,83 +1,86 @@
-# #BuildHybridAI 2026 — Xfree Studio submission draft
+# #BuildHybridAI — Xfree Studio submission draft
+
+**Status:** Draft only. No Devpost entry or video has been submitted. Every video segment should be recorded from the final public build and included only if the indicated behavior is observed.
 
 ## Project name
 
-**Xfree Studio — Idea to Build Brief**
+**Xfree Studio — A Privacy-Explicit AI Build Brief Workspace**
 
-**Platform:** Web (Chrome)
+**Tagline:** Turn an idea into a testable first step, with a visible choice about where AI runs.
 
-## One-line pitch
+**Platform:** Web / Chrome
 
-Turn a rough product idea into a focused first-release plan, with Firebase AI Logic supporting local, hybrid, and cloud modes behind explicit per-prompt cloud consent.
+**Project URL:** https://xfree-studio.web.app
+**Repository:** https://github.com/CodesbyFebin/Xfree-Studio
 
-## Project description
+## Problem and audience
 
-Most people with a useful software idea get stuck before the first commit: the audience is vague, the MVP is too big, and the next step is unclear. Xfree Studio turns one short idea into a concrete build brief: a target user, the problem, a scoped MVP, an ordered build sequence, and the biggest risks.
+People with an early software idea often need help narrowing the user, first release, and next actions before they start building. Xfree Studio turns a short idea into a structured build brief, then offers a separate local template workspace for editing and previewing a starter. It is designed for independent builders, students, and small teams exploring an idea.
 
-The brief is powered by Firebase AI Logic. Local-only, Hybrid, and Cloud-only modes are available. Prompts are treated as `LOCAL_ONLY` until the user explicitly allows cloud processing; sensitive-pattern routing remains local-only. Hybrid prefers Chrome's on-device Gemini Nano and may use Firebase cloud only after consent. Each successful response reports the SDK's actual inference source. Firebase App Check protects AI Logic calls, while optional Firebase Authentication and Cloud Firestore sync user-owned project work.
+## How Firebase AI Logic is used
 
-Xfree Studio is for indie builders, students, and small teams who need to turn an idea into a testable first release with a visible choice about whether a prompt may be processed in the cloud.
+At runtime, `frontend/src/ai.ts` imports Firebase AI Logic's `getAI`, `getGenerativeModel`, and `InferenceMode`, creates a model, and calls `generateContent`. The cloud model is configured as `gemini-3.5-flash-lite`. Firebase App Check is required to initialize the AI client.
 
-The source configuration targets `gemini-3.5-flash-lite`, which Firebase documents as an ultra-fast, billing-not-required model. A consented Cloud-only request on the live build returned text and the SDK source `in_cloud` in 2.936 seconds. Earlier `gemini-3.8-flash` traces included repeated `DEADLINE_EXCEEDED` failures. The starter workspace uses local templates to create editable HTML, CSS, JavaScript, and a specification, with an in-browser preview and optional owner-only Firestore sync.
+The UI offers Hybrid, Device, and Cloud choices. Hybrid prefers on-device inference; Device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it clears the badge on failure.
 
-## What changed during the hackathon
+This source and routing behavior are implemented. The evidence record currently confirms one earlier consented Cloud-only response with source `in_cloud`; no successful on-device or Hybrid response has yet been verified. Do not describe those paths as demonstrated unless a new recording captures a real result.
 
-- Replaced the assistant's placeholder responses with real Firebase AI Logic `generateContent` calls.
-- Added Hybrid, Device-only, and Cloud-only inference modes and a visible `inferenceSource` result badge.
-- Added on-device model preparation and progress feedback for Chrome desktop.
-- Added Firebase App Check with reCAPTCHA Enterprise and a local debug-token flow.
-- Reworked the landing page around the idea-to-build-brief use case and explicit inference choices.
-- Added a fail-closed privacy router and prompt-level cloud consent.
-- Added the Know Your Agent concept demo with explainable factors and optional owner-only Firestore history. The signals are simulated; the feature is not a banking integration.
-- Added pre-rendered product and guide pages plus sitemap, robots, and LLM index outputs.
+Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local starter builder uses templates and does not claim Gemini wrote or ran the files.
 
-## Three-minute demo outline
+## What changed during the submission period
 
-**0:00–0:20 — The problem**  
-Show the short idea input: “A study planner for students who keep losing track of assignments.” Say that the hard part is turning that thought into a first useful release.
+The repository history should be used to finalize this section before submission. The current implementation includes Firebase AI Logic prompt generation, explicit privacy routing and cloud consent, a response-source badge, App Check protection and diagnostic, optional Firebase account/project sync, a local editable starter workspace, and a deterministic Know Your Agent demo. The repository also contains product content pages and their generated sitemap, robots, and LLM index files.
 
-**0:20–0:45 — Hybrid setup**  
-On a supported Chrome desktop, choose Hybrid and prepare Gemini Nano. Show the consent state before the request. Explain that model availability and download depend on the device.
+**Pre-existing code disclosure:** Xfree Studio is an existing repository rather than a new project created from an empty repository. Before pasting this draft into Devpost, identify which product and workspace code pre-dated Nov 11, 2026 and describe exactly which changes were made during the submission period. Do not present the existing app or unrelated Rust backend as new hackathon work. The separate `backend/` and `deploy/` code are not used by the Firebase AI Logic demo.
 
-**0:45–1:20 — Local result**  
-With the app loaded and Gemini Nano ready, turn off Wi-Fi, select Device, and send the idea. Show the actual `GEMINI NANO · ON DEVICE` badge and the generated user, problem, MVP, build sequence, and risks. Point out that the result reports the SDK's inference source, rather than guessing based on the selected mode.
+## Limitations
 
-**1:20–1:50 — Explicit cloud choice**  
-Restore Wi-Fi, explicitly allow cloud processing for a harmless prompt, choose Cloud, and send it. Show the cloud source badge. If the request fails due to quota or capacity, show the error honestly and omit a successful-cloud claim.
+- Only Web/Chrome is included in this project.
+- On-device availability depends on supported desktop Chrome and a prepared local Gemini Nano model. No successful on-device response is currently verified.
+- Hybrid fallback is not verified. The interface's selected mode is not proof of the returned inference source.
+- Cloud requests require explicit consent and are subject to Firebase model availability and quota. One earlier Cloud-only request succeeded; reconfirm it on the final deployed commit.
+- The app's offline workspace behavior needs a real offline smoke test before describing it in a video. AI is not claimed to work offline.
+- The Trust Gate uses simulated signals and does not make real banking or agent-identity decisions.
+- Generated briefs are planning suggestions, not code execution, tests, security review, or professional advice.
 
-**1:50–2:20 — Real fallback**  
-Open the app in a second browser environment without an available on-device model, enable consent for a harmless prompt, leave Hybrid selected, and send it. Show cloud fallback only if the SDK completes the request and reports the cloud source. Otherwise omit this segment.
+## Judge instructions
 
-**2:20–2:45 — Product loop**  
-Open Projects, create a local starter from the brief, edit a file, and show the sandboxed preview. Explain that Firebase sign-in and private Firestore sync are optional for project persistence.
+Open the public project URL and try the workspace without signing in. To try a Cloud AI request, choose Cloud, enter a harmless prompt, explicitly enable cloud processing for that prompt, and send it. Confirm the returned source badge rather than inferring the source from the mode. If Firebase quota or model availability prevents a response, treat it as a failed request. Do not put private or sensitive information into the demo. Account and Firestore sync are optional and are not required to evaluate the basic experience.
 
-**2:45–3:00 — Close**  
-Restate the value: a clear first step for a builder, with a visible choice about where the AI runs.
+## Demo script (target: 2:30; record only real behavior)
 
-## Verified readiness snapshot — 2026-11-29
+### 0:00–0:20 — The product
 
-- **Source repository:** [CodesbyFebin/Xfree-Studio](https://github.com/CodesbyFebin/Xfree-Studio), public with Apache-2.0. PRs #9–#21 are merged. Verify and Security passed on the current app changes.
-- **Live demo:** [xfree-studio.web.app](https://xfree-studio.web.app). The live build includes prompt-level cloud consent, App Check diagnostics, the Nano user-gesture fix, and the Flash-Lite cloud model. The homepage, Studio, sitemap, robots, LLM index, privacy page, and Firebase AI page returned HTTP 200 after deployment.
-- **Build:** production frontend build passed with the authorized Firebase web config and App Check site key; it generated the SEO pages, sitemap, robots file, and LLM index. Vite reports a non-blocking warning for the Firebase SDK chunk size.
-- **Firebase account/project:** project `xfree-studio` is on the Spark no-cost plan. Firebase AI Logic monitoring is enabled for the registered `XFree Studio Web` app. The AI Logic App Check panel showed enforcement enabled and replay protection off; aggregate App Check metrics showed verified requests and no unverified traffic in the displayed interval. The successful live Cloud-only response separately confirms the AI Logic path works.
-- **Inference evidence:** a consented Cloud-only request on the current live build returned generated text with SDK source `in_cloud` and latency of 2,936 ms. Its model is `gemini-3.5-flash-lite`. Earlier `gemini-3.8-flash` requests ended with `DEADLINE_EXCEEDED` after about 2.97 minutes. No local on-device Gemini Nano response or real Hybrid fallback has been captured. The browser Network panel was not captured.
-- **Video and entry:** no demo video has been recorded or published, and no Devpost submission has been made.
-- **Official deadline:** November 30, 2026 at 2:00 p.m. Pacific Time (December 1, 2026 at 3:30 a.m. India time), per the [official rules](https://firebasehybridaihackathon.devpost.com/rules). Recheck the event page before final submission.
+Show the public Web/Chrome app. Say: “Xfree Studio helps someone turn an early software idea into a focused build brief and an editable starter.”
 
-**Submission blockers:** capture a true Gemini Nano/on-device result before making local/offline claims; run the consent-off network check; record and review the under-three-minute English demo; then complete the Devpost entry. Do not replace the result with a mock or claim a path that did not succeed.
+### 0:20–0:40 — Cloud consent refusal
 
-## Submission readiness checklist
+Select Cloud, leave consent off, and submit a harmless short prompt. Show “Cloud needs your consent for this prompt. No model request was sent.” Capture the browser Network panel filtered to Firebase AI Logic and confirm no prompt-bearing request occurred before claiming this network result. If not captured, describe only the visible refusal.
 
-- [x] Verify Firebase AI Logic monitoring and App Check enforcement in Firebase Console; a consented Flash-Lite Cloud-only request succeeded.
-- [x] Build with valid public Firebase web config and the production App Check site key; registered app and target project confirmed.
-- [ ] Verify the consent-off privacy boundary in the browser network panel.
-- [ ] Verify a successful on-device response. The consented cloud response is verified; verify a real Hybrid fallback only if observed on an unsupported environment.
-- [ ] Verify optional Auth and Firestore sync with two accounts and confirm cross-user access is denied.
-- [x] Deploy the updated frontend with Flash-Lite to Firebase Hosting using the production Firebase web config and App Check site key.
-- [x] Run a current production build; the full inference demo remains unverified.
-- [x] Check homepage, Studio, sitemap, robots, LLM index, and representative pre-rendered pages after deployment.
-- [x] Confirm the public GitHub repository shows the Apache-2.0 license and project details.
-- [ ] Upload a Public YouTube demo with English audio or subtitles, no longer than three minutes, and link it in the Devpost entry.
-- [ ] Include the public repository and hosted demo URL in the Devpost submission.
+### 0:40–1:20 — Verified Cloud path
 
-Do not submit claims about on-device or cloud execution until the corresponding successful response and source badge have been observed in the deployed app. On-device inference for the web requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+; Chrome may need its Prompt API enabled and the Gemini Nano model downloaded.
+Enable consent for this prompt only, submit a short harmless idea, and wait for the real result. Keep the source badge visible. This segment is usable only if the final deployed build completes and reports `in_cloud`. If it fails or no source is shown, omit the success claim and retain the honest failure in the recording.
+
+### 1:20–2:05 — Local starter workspace
+
+Open the Projects workspace, create a template, edit a file, show the preview, and export if these steps are verified on the final build. Only call this “offline” if the same workflow has also been completed with the browser network disabled. Do not suggest the model generated the template files.
+
+### 2:05–2:30 — Close
+
+Show the three mode choices and summarize the consent boundary. Say that the source badge reflects the SDK response. Mention the unverified local/Hybrid limitation if neither path was captured successfully.
+
+**Optional cut-in:** show a Device or Hybrid result only after a real final-build request returns the corresponding `on_device` or `in_cloud` source. Never fabricate a badge, use a mock, or splice a failed request into a success.
+
+## Readiness checklist
+
+- [ ] Confirm the submission-period changes against git history and complete the pre-existing-code disclosure.
+- [ ] Deploy the exact verified commit and capture its Hosting release/version identifier.
+- [ ] Re-run one Cloud-only consented request on that deployment; record its returned source and elapsed time in `docs/EVIDENCE.md`.
+- [ ] Capture the consent-off browser Network panel and mark the result in `docs/EVIDENCE.md`.
+- [ ] Test local workspace editing and export while offline before claiming offline workspace behavior.
+- [ ] Capture on-device or Hybrid only if a real result and SDK source are observed; otherwise retain “Unverified.”
+- [ ] Record a real English video no longer than three minutes, make it publicly viewable on YouTube, and add its URL to the eventual entry.
+- [ ] Verify current Devpost form fields and official deadline before submission.
+- [ ] Add no credentials, debug tokens, prompt transcripts, or personal information to the public repository or submission.
+
+The official rules currently list the deadline as Nov 30, 2026 at 2:00 p.m. Pacific Time (Dec 1, 2026 at 3:30 a.m. India time). Recheck [the official rules](https://firebasehybridaihackathon.devpost.com/rules) before acting; this document is not a submission.

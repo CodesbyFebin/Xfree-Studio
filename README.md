@@ -1,72 +1,48 @@
 # Xfree Studio
 
-Turn a rough software idea into a focused build brief, then scaffold, edit, and preview a starter project. The AI assistant uses Firebase AI Logic with explicit local, hybrid, and cloud modes. Cloud processing is denied until the user opts in for that prompt.
+Xfree Studio helps browser users turn a software idea into a focused build brief, then create, edit, preview, and export a local starter project. Its AI assistant uses Firebase AI Logic and exposes three modes: Hybrid, Device, and Cloud.
 
-> **Status:** Hackathon prototype. The latest frontend build is deployed on Firebase Hosting. A Cloud-only request to Firebase AI Logic's `gemini-3.5-flash-lite` completed successfully and the UI showed its `in_cloud` source in 2.936 seconds. Gemini Nano/on-device inference is not yet verified. Cloud processing is opt-in for each prompt; consent defaults off.
+**Live app:** [xfree-studio.web.app](https://xfree-studio.web.app) · **Platform:** Web/Chrome · **License:** Apache-2.0
 
-## Architecture
+## What is verified
 
-- `frontend/` — React + Vite static frontend; current public Firebase Hosting URL is `https://xfree-studio.web.app`
-- `backend/` — Rust workspace: Axum API, agent-task core, policy guard and deterministic tools
-- `deploy/` — container-host configuration for `api.xfree.in`, Caddy TLS
-- `docs/` — hosting architecture and implementation roadmap
+A consented Cloud-only request on a previously deployed build completed with model `gemini-3.5-flash-lite`; Firebase AI Logic reported `in_cloud` and the request took 2.936 seconds. This is evidence for that Cloud-only request, not for on-device inference or Hybrid fallback. The latest source changes may not yet be present on Hosting; see [the evidence record](docs/EVIDENCE.md) for the commit and deployment details.
 
-## #BuildHybridAI 2026
+The app requires fresh, explicit consent before each cloud-eligible prompt. Without consent, Cloud mode refuses the request. Hybrid prefers the device model; cloud fallback is allowed only with consent. Sensitive-pattern routing stays on-device. A result gets a source badge only when the SDK returns a successful response with a recognized inference source. On-device Gemini Nano and Hybrid fallback have not been verified on the current machine.
 
-Xfree Studio turns a short product idea into an MVP build brief. The web app uses Firebase AI Logic with an explicit privacy gate: prompts default to `LOCAL_ONLY`, and each prompt needs user consent before any cloud processing or fallback. It supports three user-selectable modes—on-device-only, hybrid, and cloud-only—and reports the actual inference source and routing trace after a successful response. App Check protects AI Logic requests; Firebase Auth and owner-only Firestore project sync remain optional. The Know Your Agent page is a deterministic concept demo with an explainable score and optional owner-only, append-only Firestore history; its simulated signals do not establish real agent identity.
+## Firebase AI Logic at runtime
 
-Web on-device inference requires Firebase JS SDK 12.5.0+ and desktop Chrome 139+. The first local request may require enabling Chrome's Prompt API and downloading the model. Configure the Firebase project before expecting runtime AI responses. See [Firebase setup](docs/FIREBASE-SETUP.md) and the [Devpost submission/demo draft](docs/HACKATHON-SUBMISSION.md).
+The web client initializes `getAI`, creates a model with `getGenerativeModel`, and calls `generateContent` in [`frontend/src/ai.ts`](frontend/src/ai.ts). The cloud model is selected by the `FIREBASE_AI_CLOUD_MODEL` constant. Firebase App Check is required before the AI client initializes. A consent checkbox is reset after each prompt; changing modes does not count as consent.
 
-## Demo
+Optional Firebase Authentication and Cloud Firestore support private project sync. Firestore rules restrict records to their owner and validate the data shape and size. The Know Your Agent screen is a deterministic concept demo: its sample factors do not verify a live agent or authorize financial actions. App Check attests the app request context; it does not identify an agent.
 
-- **Live Firebase Hosting:** [xfree-studio.web.app](https://xfree-studio.web.app)
-- **Source:** public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio), Apache-2.0. Current `main` includes the Nano gesture fix (PR #19), Flash-Lite cloud model (PR #20), and classified provider errors with manual retry messaging (PR #21). Verify and Security checks passed, and the current build is deployed.
-- **AI evidence:** A consented Cloud-only request on the live build returned generated text with the SDK-reported source `in_cloud` in 2.936 seconds. Earlier `gemini-3.8-flash` requests timed out; this Cloud success verifies the lighter model path. No on-device Gemini Nano response has been observed. A demo video must show actual inference sources rather than infer them from the selected mode.
-- **Video:** The final under-three-minute demo has not been recorded or published. Follow [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md) and only show inference paths that succeed in a real session.
+## Run locally
 
-## Project readiness
-
-- [Implementation build plan](docs/IMPLEMENTATION-BUILD-PLAN.md) — phased path from repository checks to a verified Devpost submission.
-- [Repository audit](AUDIT.md) — what this branch verifies and what still needs live evidence.
-
-## Local development
-
-Requires Rust toolchain and Node.js 22+.
+Requires Node.js 22+. Firebase configuration is optional for the static workspace; AI calls need the public web app configuration and App Check configuration described in [Firebase setup](docs/FIREBASE-SETUP.md).
 
 ```bash
-cd backend && cargo test --workspace && cargo run -p xfree-studio-api
-cd frontend && npm ci && npm run dev
+cd frontend
+npm ci
+npm run lint
+npm test
+npm run build
+npm run dev
 ```
 
-## Other deployment notes
+`npm test` runs the unit tests and Firestore Emulator rules tests. The unit tests cover privacy routing and error classification. The current emulator suite checks owner-only access, cross-account denial, immutable creation time, and invalid payloads; additional owner immutability and size-bound tests are scheduled after the deployed-app verification.
 
-The hackathon demo runs on Firebase Hosting. Hostinger and the separate Rust API are optional deployment paths for other environments; they are not part of the Firebase AI Logic demo. See [Hostinger deployment notes](docs/HOSTINGER.md) and [architecture](docs/ARCHITECTURE.md) if you need those alternatives.
+## Project boundaries
 
-## Baseline quality gates
+- The AI produces a written project brief. The starter builder uses local templates; it does not claim that Gemini generated or ran those files.
+- Device inference depends on supported desktop Chrome, browser settings, and a locally available model. See [the Firebase hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
+- The separate `backend/` Rust workspace and `deploy/` files are experimental, are not called by the Firebase AI Logic path, and are not part of the Web/Chrome demo.
+- Search metadata and prerendered pages improve crawlability but do not guarantee rankings.
 
-```bash
-cargo fmt --manifest-path backend/Cargo.toml --all -- --check
-cargo clippy --manifest-path backend/Cargo.toml --workspace --all-targets -- -D warnings
-cargo test --manifest-path backend/Cargo.toml --workspace
-cd frontend && npm ci && npm test && npm run build
-```
+## Hackathon materials
 
-Design source: the Xfree Studio Ω blueprint and Hostinger deployment notes. Existing `CodesbyFebin/xfree` remains a separate site.
+- [Submission draft and demo script](docs/HACKATHON-SUBMISSION.md)
+- [Evidence matrix and known gaps](docs/EVIDENCE.md)
+- [Repository audit](AUDIT.md)
+- [Firebase setup](docs/FIREBASE-SETUP.md)
 
-## Security note
-
-Use development-only interfaces until production gates pass. Never store provider API keys in `VITE_*` variables.
-
-
-## v1 workspace preview branch
-
-The `feat/v1-agentic-workspace` branch introduces local spec-driven scaffolding, editable files, browser preview and a Rust deterministic multi-agent planning crate. These are incremental foundations, **not** a complete AI coding agent or interoperable A2A/MCP implementation. See [v1 implementation plan](docs/V1-IMPLEMENTATION.md).
-
-
-Cloud project sync accepts up to 10 files with safe relative paths; the current starter template creates five. Firestore rules enforce the same file and content constraints and keep the project's creation timestamp stable.
-
-The development API stores at most 1,000 tasks in memory and rejects new tasks when full; restarting clears the store. It still has no authentication or rate limiting. Do not expose it to untrusted users until the production safeguards listed above are implemented.
-
-## Website content and routes
-
-The frontend build statically renders the homepage and 19 focused product, feature, privacy, and guide pages. It also generates `sitemap.xml`, `robots.txt`, and `llms.txt`. The article pages describe current product behavior and limits; they do not promise search rankings. The `/studio` route remains the interactive workspace.
+The public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio) contains the Apache-2.0 license. No video or Devpost submission has been made as part of this repository work.

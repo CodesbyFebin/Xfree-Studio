@@ -1,45 +1,45 @@
-# XFree Studio repository audit
+# Xfree Studio repository audit
 
-**Snapshot:** 2026-11-29
-**Source:** current `main` includes app fixes and readiness evidence through PR #21.
-**Hosting:** Firebase CLI reports the current live channel includes the PR #20 model update. The release/version identifiers and exact release time were not captured. The public `/studio/` route loads the updated UI.
+**Checked:** 2026-11-29 (Asia/Kolkata)
+**Remote head at start of this pass:** `origin/main` at `d755701`
+**Checkout:** local, uncommitted changes are in progress. They are not deployed yet.
 
-## Verified in this checkout
+## Implemented in the source
 
-- PRs #9–#15 are merged into `main`; the current head is `8005197`.
-- GitHub Actions Verify and Security checks passed on the current head after PR #15.
-- Frontend `npm ci && npm run build` passed on 2026-11-29 after the SEO copy refresh; the build prerendered the homepage, 19 content pages, and the Studio entry.
-- `npm test` passed 9/9 Firestore Emulator rules tests locally.
-- Firestore Emulator rules suite passed 9/9 tests, including owner-only Trust Gate history and denied edits.
-- A production frontend build passed from `main` with the Firebase web config and App Check site key; it prerendered 20 content pages plus Studio and generated sitemap, robots, and LLM index files. Vite reported a non-blocking Firebase SDK chunk above 500 kB.
-- Firebase Hosting live channel is `https://xfree-studio.web.app`; the current build, including PR #19 and PR #20, was deployed from the authorized production configuration.
-- After deployment, `/`, `/studio/`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/privacy/`, and `/firebase-ai/` each returned HTTP 200; the homepage canonical URL was present.
-- The public GitHub repository shows Apache-2.0 and has a project description, homepage, and Firebase/Gemini topics.
-- Rust formatting, Clippy with warnings denied, and workspace tests passed.
-- The build brief flow uses a privacy router. Hybrid always prefers on-device, and cloud requests require fresh prompt-level consent. Consent resets after each request across the assistant, workspace, and Workflow Lab. Queued Workflow Lab prompts require a manual retry and fresh consent after reconnect.
-- The UI reports a waiting state after 20 seconds without starting a duplicate inference request. A separate App Check diagnostic reports token available, failed, timed out, or not configured; it never displays or logs a token and does not test AI/model access.
-- The Know Your Agent demo uses deterministic supplied signals. It is not a live identity or banking integration.
+- Firebase AI Logic is called at runtime from `frontend/src/ai.ts` with `getAI`, `getGenerativeModel`, and `generateContent`.
+- The Cloud model is `gemini-3.5-flash-lite`. AI Logic initializes only when Firebase web configuration and App Check are available.
+- Hybrid maps to `PREFER_ON_DEVICE`; Device maps to `ONLY_ON_DEVICE`; Cloud maps to `ONLY_IN_CLOUD`.
+- Each request starts with cloud consent off. Cloud-only mode refuses without consent. Hybrid can use cloud only after consent; sensitive-pattern prompts route to device-only. The result badge is set only after a successful response with a recognized SDK inference source.
+- A pending request displays a still-waiting status after 20 seconds. The UI prevents a second send while one request is running; it does not retry automatically.
+- Error categories provide short messages for unsupported models, App Check, permissions, quota, network, provider busy, timeouts, and unknown failures.
+- The Firebase AI client has a Check App Check diagnostic that reports status without displaying a token.
+- Existing Firestore rules check owner access, payload fields, safe paths, file count and content size; project creation time is immutable on update. Rules hardening is scheduled after the deployed-app checks, as requested.
+- The Trust Gate uses deterministic demo inputs. It does not identify a real agent, inspect a live banking session, or authorize transactions.
+- `backend/` and `deploy/` are separate experimental code and are unused by the Firebase AI Logic route.
 
-## Not independently verified in this audit
+## Verification in this pass
 
-- A successful on-device Gemini Nano response or real Hybrid fallback. The deployed Cloud-only route succeeded with `gemini-3.5-flash-lite`: generated text, SDK source `in_cloud`, and 2,936 ms latency. Earlier `gemini-3.8-flash` requests failed with `DEADLINE_EXCEEDED` at about 2.97 minutes; those failures motivated the model switch.
-- The consent-off browser Network panel check. The app's privacy router and checkbox state were inspected, but the request-level network capture remains outstanding.
-- A screen recording of the app functioning with an observed inference source.
-- Public video recording and Devpost submission.
-- Search ranking or any external award result.
+- `npm run lint`: passed after adding ESLint configuration.
+- `npm run test:unit`: passed 4/4 tests for Hybrid routing, Cloud consent, sensitive input routing, and error classifications.
+- `npm test`: passed 4/4 unit tests and 9/9 existing Firestore Emulator tests. The follow-up rules changes and expanded tests are intentionally held until after deployed-app verification.
+- `npm run build`: passed; generated the prerendered product pages and sitemap/robots/LLM index. Vite reports a non-blocking Firebase SDK chunk above 500 kB.
+- `git diff --check`: passed.
+- No Firebase billing setting was changed in this pass. No debug token or service secret was added to the repository.
 
-Firebase Console currently shows the project on the Spark no-cost plan. AI Logic monitoring and App Check console settings were inspected on 2026-11-29. The Firebase AI Logic App Check panel showed enforcement enabled with replay protection off; aggregate App Check metrics showed verified requests and no unverified traffic in the displayed interval. These aggregate metrics do not isolate the latest pending inference request.
+## Inference and deployment evidence
 
-## Review priorities
+- **Verified earlier on Hosting:** a Cloud-only request with fresh consent completed on a build deployed after PR #20. Firebase AI Logic reported `in_cloud`, with a 2,936 ms latency, using `gemini-3.5-flash-lite`.
+- **Current local source changes:** not yet deployed. Repeat the Cloud-only check after deployment before calling the result evidence for the final commit. Hosting release/version ID and exact commit-to-version mapping have not yet been captured.
+- **Not verified:** a successful on-device Gemini Nano response; Hybrid completion or cloud fallback; the consent-off browser Network panel; an offline workspace session; and the final build's Cloud response.
+- Earlier requests using `gemini-3.8-flash` timed out in two tests with `DEADLINE_EXCEEDED`. This records the observed failures; it does not diagnose their cause.
+- Firebase project was previously confirmed on the Spark plan. This pass has not changed billing.
+- No final demo video or Devpost entry has been created or published.
 
-1. Run the consent-off network inspection and remaining smoke matrix in [the implementation plan](docs/IMPLEMENTATION-BUILD-PLAN.md).
-2. Demonstrate a successful Gemini Nano response on supported desktop Chrome before claiming local/offline behavior; show Hybrid fallback only if observed.
-3. Record and review the real under-three-minute demo, then complete Devpost with claims supported by observable evidence before the official deadline.
+See [the evidence matrix](docs/EVIDENCE.md) for the per-path status and next proof steps.
 
-## Known code boundaries
+## Known limits
 
-- Gemini generates a written project brief; local templates generate starter files.
-- AI requests may fail because of browser support, provider capacity, App Check, networking, or quota.
-- Local inference requires supported desktop Chrome and a downloaded on-device model; verify current requirements in [Firebase's hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
-- The separate Rust API remains unauthenticated and is not used by Firebase AI Logic.
-- SEO prerendering improves crawlability and metadata; it does not ensure rankings.
+- A source badge reports what the SDK returned for a successful response; it does not establish answer quality.
+- On-device inference depends on compatible desktop Chrome, browser support/settings, and model readiness. It is not proven just by code configuration.
+- The hosted Cloud success described above is from the earlier deployed build, not yet the local changes in this checkout.
+- Search metadata can help crawlers understand pages but cannot promise a ranking.

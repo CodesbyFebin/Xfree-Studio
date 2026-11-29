@@ -65,6 +65,14 @@ function App() {
     setPublicInput(false);
     setPrompt(text);
     const decision = route(text, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY', mode);
+    if (mode === 'Cloud' && !cloudConsent) {
+      setTrace(null);
+      setBriefIdea('');
+      setInferenceSource(null);
+      setReply('Cloud needs your consent for this prompt. No model request was sent.');
+      setNotice('Cloud consent is required for this prompt.');
+      return;
+    }
     setTrace(decision);
     setBriefIdea(decision.cloudAllowed ? text : '');
     setSending(true);
@@ -76,7 +84,7 @@ function App() {
         ? 'On-device only. Your prompt will not be sent to the cloud.'
         : 'Cloud only. Your prompt will be sent to Firebase AI Logic.');
     const waitTimer = window.setTimeout(() => {
-      setNotice('Still waiting after 20 seconds. App Check, model availability, or network access may be blocking the request. It is still running; do not send it again yet.');
+      setNotice('Still waiting after 20 seconds. The request is still running; do not send it again yet.');
     }, 20_000);
     try {
       const result = await generateBuildBrief(text, mode, (progress) => {
@@ -173,7 +181,7 @@ function App() {
     </main>
     <section className="lower-dashboard">
       <div className="command-bar"><input ref={fileInput} type="file" hidden onChange={e => {const f=e.target.files?.[0];if(f){setFileName(f.name);setNotice('Selected '+f.name+'. This demo does not upload file contents.');}}}/><button className="attach-button" aria-label="Choose a file" onClick={() => fileInput.current?.click()}><Paperclip/></button><input id="command-input" aria-label="Describe a project idea" placeholder={fileName ? 'Selected: '+fileName+' — describe your idea…' : 'Describe a project idea to get a build brief…'} value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => {if(e.key === 'Enter') send();}}/><span className="mode-label"><span className="online-dot"/>{mode}</span><button className="send-button" aria-label="Generate build brief" disabled={sending || !prompt.trim()} onClick={() => send()}><ArrowRight size={28}/></button></div>
-      <label><input type="checkbox" checked={publicInput} disabled={sending} onChange={e => setPublicInput(e.target.checked)}/> Explicitly allow cloud processing of this input (PUBLIC)</label><p className="ai-disclosure">{!publicInput ? 'LOCAL_ONLY: cloud inference denied regardless of mode.' : mode === 'Hybrid' ? 'Hybrid prefers Gemini Nano, but may send your prompt to Firebase AI Logic cloud if the local model is unavailable. Choose Device to keep it local.' : mode === 'On-device' ? 'Device mode never sends the prompt to cloud. Chrome may need to download Gemini Nano first.' : 'Cloud mode sends the prompt to the Firebase AI Logic model. App Check protects the request.'}</p>
+      <label><input type="checkbox" checked={publicInput} disabled={sending} onChange={e => setPublicInput(e.target.checked)}/> Explicitly allow cloud processing of this input (PUBLIC)</label><p className="ai-disclosure">{mode === 'Cloud' && !publicInput ? 'Cloud needs your consent for this prompt; no model request will be sent.' : !publicInput ? 'LOCAL_ONLY: cloud inference denied regardless of mode.' : mode === 'Hybrid' ? 'Hybrid prefers Gemini Nano, but may send your prompt to Firebase AI Logic cloud if the local model is unavailable. Choose Device to keep it local.' : mode === 'On-device' ? 'Device mode never sends the prompt to cloud. Chrome may need to download Gemini Nano first.' : 'Cloud mode sends the prompt to the Firebase AI Logic model. App Check protects the request.'}</p>
       {notice && <p className="notice" role="status">{notice} <button aria-label="Dismiss notice" onClick={() => setNotice('')}><X size={14}/></button></p>}
       <div className="category-grid">{categories.map(({name,sub,icon:Icon})=><button key={name} onClick={() => setTab(name === 'Developer' ? 'Projects' : 'Tools')}><Icon size={28}/><strong>{name}</strong><small>{sub}</small></button>)}</div>
       <nav className="bottom-nav" aria-label="Workspace tabs">{navigation.map(name=>{const Icon = name === 'Command' ? Volume2 : name === 'Files' ? Folder : name === 'Tools' ? Grid2X2 : name === 'AI' ? Sparkles : name === 'Trust' ? ShieldCheck : FileText;return <button key={name} className={tab === name ? 'active' : ''} onClick={() => setTab(name)}><Icon size={27}/><span>{name}</span></button>})}</nav>

@@ -10,7 +10,9 @@
     "preview": "vite preview --host 127.0.0.1",
     "test:unit": "tsx --test tests/*.test.ts",
     "test:rules": "node --test tests/firestore.rules.test.mjs",
-    "test": "npm run test:unit && npx --yes firebase-tools@14.27.0 --config ../firebase.json emulators:exec --project demo-xfree-studio-rules --only firestore \"npm run test:rules\""
+    "test": "npm run test:unit && npx --yes firebase-tools@14.27.0 --config ../firebase.json emulators:exec --project demo-xfree-studio-rules --only firestore \"npm run test:rules\"",
+    "audit": "npm audit --audit-level=high",
+    "test:coverage": "node --experimental-test-coverage --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "firebase": "^12.5.0",
@@ -35,5 +37,12 @@
   },
   "overrides": {
     "@grpc/grpc-js": "^1.14.7"
-  }
+  },
+  "description": "Privacy-explicit AI product architect with Firebase AI Logic hybrid inference, local project workspaces, and owner-scoped Firebase sync.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodesbyFebin/Xfree-Studio.git"
+  },
+  "homepage": "https://github.com/CodesbyFebin/Xfree-Studio#readme"
 }

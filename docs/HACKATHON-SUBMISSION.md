@@ -8,7 +8,7 @@
 
 **Tagline:** Turn an idea into a testable first step, with a visible choice about where AI runs.
 
-**Platform:** Web / Chrome
+**Platform:** Web / Chrome only
 
 **Project URL:** https://xfree-studio.web.app
 **Repository:** https://github.com/CodesbyFebin/Xfree-Studio
@@ -17,13 +17,13 @@
 
 **What it does**
 
-Xfree Studio helps independent builders turn an early software idea into a focused build brief and an editable starter workspace. Choose Auto (Hybrid), On-device only, or Cloud only for AI requests. Firebase AI Logic reports the inference source after a successful response, and the Studio status panel shows the source and elapsed time.
+Xfree Studio helps indie developers, students, and small teams turn a software idea into a focused build brief and an editable starter workspace, with a visible choice about where inference runs. The live selector displays “Auto”, “On-device only”, and “Cloud only”; the runtime choice names are Hybrid, On-device, and Cloud, respectively. The current cloud model is `gemini-3.5-flash-lite`. Firebase AI Logic reports the inference source after a successful response, and the Studio status panel shows the source and elapsed time.
 
-Cloud processing requires explicit consent for each prompt. In a browser where Gemini Nano was unavailable, a consented Hybrid request completed through Firebase AI Logic cloud and reported `in_cloud`. A separate consented Cloud request also reported `in_cloud`. With consent off, Cloud, Device, and Hybrid refused or failed closed; the filtered Network panel showed zero matching Firebase AI Logic requests. A synthetic restricted prompt (`password: x`) also failed closed and emitted zero matching requests.
+Cloud processing requires explicit consent for each prompt. In a browser where Gemini Nano was unavailable, a consented Hybrid request completed through Firebase AI Logic cloud and reported `in_cloud`. A separate consented Cloud request also reported `in_cloud`. With Cloud selected and consent off, the app refused the prompt and the filtered Network panel showed no Firebase AI Logic request. Device and Hybrid consent-off traces showed local-only routing and no cloud fallback; their Network requests were not separately captured. A synthetic restricted prompt (`password: x`) failed closed with consent enabled and emitted no matching request in the filtered Network panel.
 
-The local starter workspace can create a deterministic template, edit files, preview the result, and export project JSON. These workspace actions continued after the network was disabled while the page was already loaded. The app shell requires network access to load; a cold offline reload failed. This is not offline AI. A successful on-device Gemini Nano response has not yet been verified.
+The local starter workspace can create a deterministic template, edit files, preview the result, and export project JSON. These workspace actions continued after the network was disabled while the page was already loaded. The app shell requires network access to load; a cold offline reload failed. This is not offline AI. On-device Gemini Nano was not demonstrated. `gemini-3.8-flash` timed out in prior tests, so the current model is Flash-Lite; free-tier quotas apply.
 
-Firebase App Check protects the AI path. Optional Firebase Authentication and Cloud Firestore support owner-scoped project sync. Xfree Studio is an early-stage web app; AI outputs are drafts, and generated starter files are not automatically tested or production-reviewed.
+Firebase AI Logic is imported in `frontend/src/ai.ts` (`getAI`, `getGenerativeModel`, `InferenceMode`) and called for every build-brief request. Hybrid maps to `PREFER_ON_DEVICE`, On-device to `ONLY_ON_DEVICE`, and Cloud to `ONLY_IN_CLOUD`. App Check is initialized before model creation, and the displayed source badge comes from the SDK response. Firebase Authentication and owner-only Firestore project sync are opt-in features. The app also calls Remote Config at startup; its published template is empty, so client defaults are active. Xfree Studio is an early-stage Web/Chrome app; AI outputs are drafts, and generated starter files are not automatically tested or production-reviewed.
 
 **Evidence limits**
 
@@ -35,11 +35,11 @@ People with an early software idea often need help narrowing the user, first rel
 
 ## How Firebase AI Logic is used
 
-At runtime, `frontend/src/ai.ts` imports Firebase AI Logic's `getAI`, `getGenerativeModel`, and `InferenceMode`, creates a model, and calls `generateContent`. The cloud model defaults to `gemini-3.5-flash-lite` and can be selected from a client allowlist through Remote Config. Firebase App Check is required to initialize the AI client.
+At runtime, `frontend/src/ai.ts` imports Firebase AI Logic’s `getAI`, `getGenerativeModel`, and `InferenceMode`, creates a model, and calls `generateContent` for every build-brief request. Hybrid maps to `PREFER_ON_DEVICE`, On-device to `ONLY_ON_DEVICE`, and Cloud to `ONLY_IN_CLOUD`. Firebase App Check is initialized before model creation. The source badge uses the SDK response’s `inferenceSource`; latency is measured by the client. The default model is `gemini-3.5-flash-lite`, selected from a client allowlist through Remote Config.
 
-The UI offers Auto (Hybrid), On-device only, and Cloud only choices. Auto prefers on-device inference; On-device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it displays elapsed milliseconds and clears the badge on failure.
+The live selector displays “Auto”, “On-device only”, and “Cloud only”. In `frontend/src/ai.ts`, the runtime choices are `Hybrid`, `On-device`, and `Cloud`, mapped to `PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, and `ONLY_IN_CLOUD`, respectively. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it displays elapsed milliseconds and clears the badge on failure.
 
-This source and routing behavior are implemented. On current deployed app source `668800d`, a consented Cloud-only response returned `in_cloud` in 3,588 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on current source `668800d`. With consent off, Cloud was refused and Device and Hybrid failed closed; the Network panel filtered to `firebasevertexai` showed zero matching requests in all three cases. A synthetic restricted prompt (`password: x`) with consent enabled also failed closed and emitted zero matching requests. Successful on-device inference remains unverified.
+This source and routing behavior are implemented. The configured model default is `gemini-3.5-flash-lite`; prior tests with `gemini-3.8-flash` timed out. On current deployed app source `668800d`, a consented Cloud-only response returned `in_cloud` in 3,588 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on current source `668800d`. With Cloud selected and consent off, the request was refused and the Network panel filtered to `firebasevertexai` showed zero matching requests. Device and Hybrid consent-off traces showed local-only routing and no cloud fallback; their Network requests were not separately captured. A synthetic restricted prompt (`password: x`) with consent enabled also failed closed and emitted zero matching requests in the filtered Network panel. Successful on-device inference remains unverified.
 
 Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local template generator is deterministic; a separate AI starter action uses Firebase AI Logic and validates generated files before showing them in a sandboxed preview. The Manifest V3 companion saves draft text locally and sends cloud work to the hosted app. The Hosting bundle was deployed on 2026-11-30 from source `668800d`; the Studio command HUD shows the selected mode, latest verified response source, and latency only after a successful response. Cloud and Hybrid brief-generation responses were verified on `668800d`; live AI-starter generation remains unverified. The extension is a local source package, not a Chrome Web Store release. The Remote Config backend template is still empty and must be reviewed and published before its parameters can override the app defaults.
 
@@ -61,16 +61,16 @@ The public repository history begins on Nov 22, 2026 with a README-only initiali
 ## Limitations
 
 - Only Web/Chrome is included in this project.
-- On-device availability depends on supported desktop Chrome and a prepared local Gemini Nano model. No successful on-device response is currently verified.
-- The consented Hybrid-to-cloud path has been observed once with source `in_cloud`; a successful on-device response is not verified. The interface's selected mode is not proof of the returned inference source.
-- Cloud requests require explicit consent and are subject to Firebase model availability and quota. The latest recorded results are in [the evidence matrix](EVIDENCE.md).
+- On-device Gemini Nano was not demonstrated; it depends on supported desktop Chrome and a prepared local model.
+- A consented Hybrid request on current source `668800d` returned source `in_cloud` while Gemini Nano was unavailable. A successful on-device response is not verified; the selected mode is not proof of the returned inference source.
+- `gemini-3.8-flash` timed out in prior tests, so the current configured model is `gemini-3.5-flash-lite`. Cloud requests require explicit consent and are subject to provider availability and free-tier quotas. See [the evidence matrix](EVIDENCE.md).
 - The Studio shell requires a network connection to load. After the page is loaded, deterministic local starter generation, editing, preview, and JSON export work if the connection drops. A cold offline reload failed with `ERR_INTERNET_DISCONNECTED`; no service-worker shell cache is present. This is not offline AI, and on-device Gemini Nano remains unverified.
 - The Trust Gate uses simulated signals and does not make real banking or agent-identity decisions.
 - Generated briefs are planning suggestions, not code execution, tests, security review, or professional advice.
 
 ## Judge instructions
 
-Open the public project URL and try the workspace without signing in. To try a Cloud AI request, choose Cloud, enter a harmless prompt, explicitly enable cloud processing for that prompt, and send it. Confirm the returned source badge rather than inferring the source from the mode. If Firebase quota or model availability prevents a response, treat it as a failed request. Do not put private or sensitive information into the demo. Account and Firestore sync are optional and are not required to evaluate the basic experience.
+Open the public project URL and try the workspace without signing in. To try a Cloud AI request, choose “Cloud only”, enter a harmless prompt, explicitly enable cloud processing for that prompt, and send it. Confirm the returned source badge rather than inferring the source from the mode. If Firebase quota or model availability prevents a response, treat it as a failed request. Do not put private or sensitive information into the demo. Account and Firestore sync are optional and are not required to evaluate the basic experience.
 
 ## Demo script (target: 2:30; record only real behavior)
 
@@ -80,7 +80,7 @@ Show the public Web/Chrome app. Say: “Xfree Studio helps someone turn an early
 
 ### 0:20–0:40 — Cloud consent refusal
 
-Select Cloud, leave consent off, and submit a harmless short prompt. Show “Cloud needs your consent for this prompt. No model request was sent.” Capture the browser Network panel filtered to Firebase AI Logic and confirm no prompt-bearing request occurred before claiming this network result. If not captured, describe only the visible refusal.
+Select “Cloud only”, leave consent off, and submit a harmless short prompt. Show “Cloud needs your consent for this prompt. No model request was sent.” Capture the browser Network panel filtered to Firebase AI Logic and confirm no prompt-bearing request occurred before claiming this network result. If not captured, describe only the visible refusal.
 
 ### 0:40–1:20 — Verified Cloud path
 
@@ -101,7 +101,7 @@ Show the three mode choices and summarize the consent boundary. Say that the sou
 - [ ] Confirm the submission-period changes against git history and complete the pre-existing-code disclosure.
 - [x] Deploy current source `668800d`. Firebase CLI confirmed the Hosting site; the release identifier was unavailable because the Firebase Hosting API is disabled, and was not enabled for lookup.
 - [x] Verify consented Cloud (`in_cloud`, 3,588 ms) and Hybrid (`in_cloud`, 3,130 ms) on current deployed source `668800d`.
-- [x] Capture consent-off Cloud, Device, Hybrid, and restricted-prompt checks in the browser Network panel on `c08c904`; all showed zero matching `firebasevertexai` requests. PR #34 changed copy only; AI routing code was unchanged in `668800d`.
+- [x] On `c08c904`, verify Cloud consent-off refusal and the restricted-prompt failure with zero matching `firebasevertexai` Network requests. Device and Hybrid consent-off traces showed `ONLY_ON_DEVICE` and no fallback; their Network requests were not separately captured. PR #34 changed copy only; AI routing code was unchanged in `668800d`.
 - [x] Test local workspace editing and export after disabling the network in-session. Cold offline reload fails; use only the qualified wording above.
 - [x] Capture a consented Hybrid result and SDK source on current source `668800d` (`PREFER_ON_DEVICE` → `in_cloud`).
 - [ ] Capture successful on-device Gemini Nano inference; otherwise retain “Unverified.”

@@ -1,7 +1,8 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowRight, Bell, BrainCircuit, Cloud, Code2, FileText, Folder, Globe, Grid2X2, Keyboard, Link2, LockKeyhole, Menu, Mic, Paperclip, PenLine, Settings, ShieldCheck, Sparkles, Volume2, WandSparkles, X, Zap } from 'lucide-react';
-import { generateBuildBrief, prepareOnDeviceModel, userFacingAIError, type AIChoice, type InferenceSource } from './ai';
+import { prepareOnDeviceModel, userFacingAIError, type AIChoice, type InferenceSource, type AutomaticFallbackEvent } from './ai';
+import { useInferenceEngine } from './useInferenceEngine';
 import { route, type RoutingTrace } from './privacy';
 import { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
 import { refreshRemotePolicy } from './remoteConfig';
@@ -40,6 +41,7 @@ type SpeechCtor = new () => SpeechAPI;
 declare global { interface Window { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor } }
 
 function App() {
+  const { history, runInference, clearHistory } = useInferenceEngine();
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [tab, setTab] = useState<Tab>(() => new URLSearchParams(window.location.search).get('view') === 'trust' ? 'Trust' : 'Command');
   const [mode, setMode] = useState<Mode>('Hybrid');
@@ -56,6 +58,7 @@ function App() {
   const [preparing, setPreparing] = useState(false);
   const [checkingAppCheck, setCheckingAppCheck] = useState(false);
   const [inferenceSource, setInferenceSource] = useState<InferenceSource | null>(null);
+  const [automaticFallback, setAutomaticFallback] = useState<AutomaticFallbackEvent | null>(null);
   const recognition = useRef<SpeechAPI | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => () => { recognition.current?.stop(); }, []);
@@ -81,6 +84,7 @@ function App() {
     setBriefIdea(decision.cloudAllowed ? text : '');
     setSending(true);
     setInferenceSource(null);
+    setAutomaticFallback(null);
     setReply('Turning your idea into a clear, testable build brief…');
       setNotice(!decision.cloudAllowed ? 'Privacy gate: cloud denied. Local inference only.' : mode === 'Hybrid'
       ? 'Auto mode prefers Chrome’s on-device model and can use Firebase AI Logic cloud with your consent.'
@@ -91,13 +95,14 @@ function App() {
       setNotice('Still waiting after 20 seconds. The request is still running; do not send it again yet.');
     }, 20_000);
     try {
-      const result = await generateBuildBrief(text, mode, (progress) => {
+      const result = await runInference(text, mode, cloudConsent, (progress) => {
         setNotice(`Preparing the on-device model · ${Math.round(progress * 100)}%`);
-      }, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY');
+      }, event => setAutomaticFallback(event));
       setTrace(result.trace);
       setReply(result.text);
       setInferenceSource(result.source);
-      setNotice(result.source === 'on_device'
+      setAutomaticFallback(result.automaticFallback ?? null);
+      setNotice(result.automaticFallback ? 'Automatic Fallback completed using Firebase AI Logic cloud.' : result.source === 'on_device'
         ? 'Completed on-device. Your prompt stayed on this device.'
         : 'Completed with the Firebase AI Logic cloud model.');
     } catch (error) {
@@ -109,6 +114,15 @@ function App() {
       window.clearTimeout(waitTimer);
       setSending(false);
     }
+  }
+  function openHistory(entry: (typeof history)[number]) {
+    setPrompt(entry.prompt);
+    setReply(entry.response);
+    setTrace(entry.trace);
+    setInferenceSource(entry.source);
+    setAutomaticFallback(entry.automaticFallback ?? null);
+    setNotice('History loaded from this browser. No AI request was sent.');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function diagnoseAppCheck() {
     if (checkingAppCheck || sending || preparing) return;
@@ -175,13 +189,13 @@ function App() {
             <div className="emblem" role="img" aria-label="XFree Studio emblem"><img src="/x-logo-cutout.png" alt="" fetchPriority="high" /></div>
             <div className="orb-caption">IDEA IN · PLAN OUT · YOU DECIDE</div>
           </div>
-          <div className="greeting"><span className="assistant-kicker">XFREESTUDIO / YOUR BUILD PARTNER</span><h1>I’m <em>X</em>, your AI assistant.</h1><p className="greeting-question">How can I help you today?</p><p className="greeting-reply" aria-live="polite">{reply}</p>{trace && <details className="trace-details"><summary>Inference trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'} · {trace?.latencyMs ?? '—'} ms</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={diagnoseAppCheck}>{checkingAppCheck ? 'Checking App Check…' : 'Check App Check'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Prepare Gemini Nano first for local inference · Chrome desktop 139+'}</span></div></div>
+          <div className="greeting"><span className="assistant-kicker">XFREESTUDIO / YOUR BUILD PARTNER</span><h1>I’m <em>X</em>, your AI assistant.</h1><p className="greeting-question">How can I help you today?</p><p className="greeting-reply" aria-live="polite">{reply}</p>{automaticFallback && <div className="fallback-event" role="status"><strong>Automatic Fallback</strong><span>{automaticFallback.reason}</span></div>}{trace && <details className="trace-details"><summary>Inference trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'} · {trace?.latencyMs ?? '—'} ms</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={diagnoseAppCheck}>{checkingAppCheck ? 'Checking App Check…' : 'Check App Check'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Prepare Gemini Nano first for local inference · Chrome desktop 139+'}</span></div></div>
           <div className="voice-row"><button className="round-control" aria-label="Start or stop voice recognition" aria-pressed={listening} disabled={!publicInput} onClick={speak}><Mic size={32}/></button><div className={'waveform ' + (listening ? 'is-listening' : '')} aria-hidden="true">{Array.from({length:59},(_,i)=><span key={i} style={{height: (7 + Math.abs(Math.sin(i*1.7)*Math.cos(i*.34))*50)+'px'}} />)}</div><button className="round-control" aria-label="Use keyboard" onClick={() => document.getElementById('command-input')?.focus()}><Keyboard size={28}/></button></div>
           <div className="voice-caption">{listening ? 'Listening… tap to stop' : publicInput ? 'Tap to speak' : 'Voice input needs consent'}<small>{listening ? 'Microphone is active' : publicInput ? 'or type your request below' : 'Turn on per-prompt consent below to enable browser speech recognition'}</small></div>
           <div className="suggestions">{suggestions.map(({icon:Icon,label})=><button key={label} onClick={() => {setPrompt(label);setNotice('Prompt ready. Choose Auto, On-device only, or Cloud only, then send it.');}}><Icon size={19}/>{label}</button>)}</div>
         </> : tab === 'Projects' ? <Suspense fallback={<div className="tab-panel">Opening the project workspace…</div>}><StudioWorkspace initialPrompt={briefIdea} /></Suspense> : tab === 'AI' ? <Suspense fallback={<div>Opening workflow lab…</div>}><WorkflowLab /></Suspense> : tab === 'Trust' ? <Suspense fallback={<div>Loading Trust Gate…</div>}><AgentTrustGate /></Suspense> : <div className="tab-panel"><div className="eyebrow">XFREESTUDIO / {tab.toUpperCase()}</div><h1>{tab}</h1><p>{tab === 'Files' ? 'File contents stay out of this build-brief demo. You can still scaffold and preview a starter project.' : tab === 'Tools' ? 'Use the local project builder, then shape your next step with the hybrid AI assistant.' : 'Firebase AI Logic uses Gemini Nano on supported Chrome desktops and falls back to the cloud model when needed.'}</p><button className="primary-action" onClick={() => setTab('Command')}>Try the hybrid assistant <ArrowRight size={18}/></button></div>}
       </section>
-      <aside className="right-rail"><div className="rail-card inference-panel"><div className="card-title">INFERENCE STATUS <span className={sending ? 'status-pulse' : 'stage-dot stage-dot-ready'}/></div><div className="inference-state"><small>REQUEST</small><strong>{sending ? 'RUNNING' : inferenceSource ? 'COMPLETED' : 'READY'}</strong></div><div className="inference-state"><small>SELECTED MODE</small><strong>{mode === 'Hybrid' ? 'AUTO · HYBRID' : mode.toUpperCase()}</strong></div><div className="inference-state"><small>LAST RESPONSE SOURCE</small><strong>{inferenceSource === 'on_device' ? 'GEMINI NANO' : inferenceSource === 'in_cloud' ? 'FIREBASE AI LOGIC' : 'NO VERIFIED RESPONSE'}</strong></div>{trace?.latencyMs !== undefined && <div className="inference-state"><small>LATENCY</small><strong>{trace.latencyMs} ms</strong></div>}<small className="inference-note">Source appears only after Firebase AI Logic returns a response.</small></div><div className="perks">{[[ShieldCheck,'PER-PROMPT CONSENT'],[LockKeyhole,'APP CHECK'],[Globe,'LOCAL OR CLOUD'],[Folder,'OPTIONAL FIRESTORE']].map(([Icon,label])=>{const I=Icon as typeof ShieldCheck;return <div key={label as string}><I size={19}/>{label as string}</div>})}</div><div className="rail-card voice-card"><strong>BUILD BRIEF</strong><p>Outcome<br/>MVP<br/>Build sequence<br/>Risks</p></div></aside>
+      <aside className="right-rail"><div className="rail-card inference-panel"><div className="card-title">INFERENCE STATUS <span className={sending ? 'status-pulse' : 'stage-dot stage-dot-ready'}/></div><div className="inference-state"><small>REQUEST</small><strong>{sending ? 'RUNNING' : inferenceSource ? 'COMPLETED' : 'READY'}</strong></div><div className="inference-state"><small>SELECTED MODE</small><strong>{mode === 'Hybrid' ? 'AUTO · HYBRID' : mode.toUpperCase()}</strong></div><div className="inference-state"><small>LAST RESPONSE SOURCE</small><strong>{inferenceSource === 'on_device' ? 'GEMINI NANO' : inferenceSource === 'in_cloud' ? 'FIREBASE AI LOGIC' : 'NO VERIFIED RESPONSE'}</strong></div>{trace?.latencyMs !== undefined && <div className="inference-state"><small>LATENCY</small><strong>{trace.latencyMs} ms</strong></div>}<small className="inference-note">Source appears only after Firebase AI Logic returns a response.</small></div><div className="rail-card history-panel"><div className="card-title">HISTORY <button type="button" onClick={clearHistory} disabled={!history.length} aria-label="Clear local inference history">CLEAR</button></div><p className="history-privacy-note">Saved in this browser only. Selecting an item never reruns AI.</p>{history.length ? <ul>{history.slice(0, 8).map(entry => <li key={entry.id}><button type="button" onClick={() => openHistory(entry)}><strong>{entry.prompt.length > 64 ? entry.prompt.slice(0, 64) + '…' : entry.prompt}</strong><span>{entry.source === 'on_device' ? 'Gemini Nano' : 'Firebase AI Logic'} · {entry.latencyMs} ms</span><small>{new Date(entry.completedAt).toLocaleString()}{entry.automaticFallback ? ' · Automatic Fallback' : ''}</small></button></li>)}</ul> : <p className="history-empty">Completed prompts will appear here.</p>}</div><div className="perks">{[[ShieldCheck,'PER-PROMPT CONSENT'],[LockKeyhole,'APP CHECK'],[Globe,'LOCAL OR CLOUD'],[Folder,'OPTIONAL FIRESTORE']].map(([Icon,label])=>{const I=Icon as typeof ShieldCheck;return <div key={label as string}><I size={19}/>{label as string}</div>})}</div><div className="rail-card voice-card"><strong>BUILD BRIEF</strong><p>Outcome<br/>MVP<br/>Build sequence<br/>Risks</p></div></aside>
     </main>
     <section className="lower-dashboard">
       <div className="command-bar"><input ref={fileInput} type="file" hidden onChange={e => {const f=e.target.files?.[0];if(f){setFileName(f.name);setNotice('Selected '+f.name+'. This version does not upload or analyze file contents.');}}}/><button className="attach-button" aria-label="Choose a file" onClick={() => fileInput.current?.click()}><Paperclip/></button><input id="command-input" aria-label="Describe a project idea" placeholder={fileName ? 'Selected: '+fileName+' — describe your idea…' : 'Or type your request here…'} value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => {if(e.key === 'Enter') send();}}/><span className="mode-label"><span className="online-dot"/>{mode === 'Hybrid' ? 'Auto' : mode === 'On-device' ? 'On-device only' : 'Cloud only'}</span><button className="send-button" aria-label="Generate build brief" disabled={sending || !prompt.trim()} onClick={() => send()}><ArrowRight size={28}/></button></div>

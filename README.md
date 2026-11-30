@@ -1,8 +1,10 @@
 # Xfree Studio
 
-Xfree Studio helps browser users turn a software idea into a focused build brief, then create, edit, preview, and export a local starter project. The live mode selector displays “Auto”, “On-device only”, and “Cloud only”. In the AI code these choices are Hybrid, On-device, and Cloud, mapped to Firebase AI Logic’s `PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, and `ONLY_IN_CLOUD` modes.
+Xfree Studio is a privacy-explicit AI product architect for Web/Chrome. It turns a rough software idea into a structured MVP build brief, then lets you create, edit, preview, and export a starter locally. Firebase AI Logic powers the live “Auto”, “On-device only”, and “Cloud only” modes (`PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, and `ONLY_IN_CLOUD`). Each cloud-eligible prompt requires fresh consent; after a successful response, the app displays the SDK-reported inference source and latency.
 
 **Live app:** [xfree-studio.web.app](https://xfree-studio.web.app) · **Platform:** Web/Chrome · **License:** Apache-2.0
+
+**#BuildHybridAI submission scope:** Web/Chrome. The side-panel extension is a local-draft companion that hands cloud inference off to the hosted app; it does not run Gemini Nano or Firebase AI Logic itself. Android and iOS apps are not part of this submission. A consented Hybrid response has been observed using `in_cloud`; successful on-device Gemini Nano inference remains unverified.
 
 ## What is verified
 

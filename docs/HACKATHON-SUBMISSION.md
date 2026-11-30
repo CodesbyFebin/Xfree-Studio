@@ -27,7 +27,7 @@ Firebase App Check protects the AI path. Optional Firebase Authentication and Cl
 
 **Evidence limits**
 
-The observed Cloud and Hybrid source results are `in_cloud`; no successful `on_device` result is claimed. No cold-start offline support is claimed. See [`EVIDENCE.md`](EVIDENCE.md) for the tested build, timing, and exact outcomes.
+The current build has a verified Cloud result (`in_cloud`, 3,588 ms); the verified Hybrid cloud result (`in_cloud`, 3,130 ms) was captured on current source `668800d`. Network-panel guard checks were captured on immediately prior source `c08c904`, before a copy-only update that did not change AI routing code. No successful `on_device` result is claimed. No cold-start offline support is claimed. See [`EVIDENCE.md`](EVIDENCE.md) for the tested build, timing, and exact outcomes.
 
 ## Problem and audience
 
@@ -39,9 +39,9 @@ At runtime, `frontend/src/ai.ts` imports Firebase AI Logic's `getAI`, `getGenera
 
 The UI offers Auto (Hybrid), On-device only, and Cloud only choices. Auto prefers on-device inference; On-device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it displays elapsed milliseconds and clears the badge on failure.
 
-This source and routing behavior are implemented. On deployed app source `c08c904`, a consented Cloud-only response returned `in_cloud` in 3,838 ms, and a consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 4,017 ms. With consent off, Cloud was refused and Device and Hybrid failed closed; the Network panel filtered to `firebasevertexai` showed zero matching requests in all three cases. A synthetic restricted prompt (`password: x`) with consent enabled also failed closed and emitted zero matching requests. Successful on-device inference remains unverified.
+This source and routing behavior are implemented. On current deployed app source `668800d`, a consented Cloud-only response returned `in_cloud` in 3,588 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on current source `668800d`. With consent off, Cloud was refused and Device and Hybrid failed closed; the Network panel filtered to `firebasevertexai` showed zero matching requests in all three cases. A synthetic restricted prompt (`password: x`) with consent enabled also failed closed and emitted zero matching requests. Successful on-device inference remains unverified.
 
-Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local template generator is deterministic; a separate AI starter action uses Firebase AI Logic and validates generated files before showing them in a sandboxed preview. The Manifest V3 companion saves draft text locally and sends cloud work to the hosted app. The Hosting bundle was deployed on 2026-11-30 from source `c08c904`; the Studio command HUD shows the selected mode, latest verified response source, and latency only after a successful response. The most recent verified AI responses belong to earlier source `625a68a`; AI-starter live inference remains unverified. The extension is a local source package, not a Chrome Web Store release. The Remote Config backend template is still empty and must be reviewed and published before its parameters can override the app defaults.
+Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local template generator is deterministic; a separate AI starter action uses Firebase AI Logic and validates generated files before showing them in a sandboxed preview. The Manifest V3 companion saves draft text locally and sends cloud work to the hosted app. The Hosting bundle was deployed on 2026-11-30 from source `668800d`; the Studio command HUD shows the selected mode, latest verified response source, and latency only after a successful response. Cloud and Hybrid brief-generation responses were verified on `668800d`; live AI-starter generation remains unverified. The extension is a local source package, not a Chrome Web Store release. The Remote Config backend template is still empty and must be reviewed and published before its parameters can override the app defaults.
 
 ## What changed during the submission period
 
@@ -99,11 +99,12 @@ Show the three mode choices and summarize the consent boundary. Say that the sou
 ## Readiness checklist
 
 - [ ] Confirm the submission-period changes against git history and complete the pre-existing-code disclosure.
-- [x] Deploy source `c08c904`. Firebase CLI confirmed the Hosting site; the release identifier was unavailable because the Firebase Hosting API is disabled, and was not enabled for lookup.
-- [x] Re-run consented Cloud and Hybrid requests on deployed source `c08c904`; both returned `in_cloud`.
-- [x] Capture consent-off Cloud, Device, Hybrid, and restricted-prompt checks in the browser Network panel; all showed zero matching `firebasevertexai` requests.
+- [x] Deploy current source `668800d`. Firebase CLI confirmed the Hosting site; the release identifier was unavailable because the Firebase Hosting API is disabled, and was not enabled for lookup.
+- [x] Verify consented Cloud (`in_cloud`, 3,588 ms) and Hybrid (`in_cloud`, 3,130 ms) on current deployed source `668800d`.
+- [x] Capture consent-off Cloud, Device, Hybrid, and restricted-prompt checks in the browser Network panel on `c08c904`; all showed zero matching `firebasevertexai` requests. PR #34 changed copy only; AI routing code was unchanged in `668800d`.
 - [x] Test local workspace editing and export after disabling the network in-session. Cold offline reload fails; use only the qualified wording above.
-- [ ] Capture on-device or Hybrid only if a real result and SDK source are observed; otherwise retain “Unverified.”
+- [x] Capture a consented Hybrid result and SDK source on current source `668800d` (`PREFER_ON_DEVICE` → `in_cloud`).
+- [ ] Capture successful on-device Gemini Nano inference; otherwise retain “Unverified.”
 - [ ] Record a real English video no longer than three minutes, make it publicly viewable on YouTube, and add its URL to the eventual entry.
 - [ ] Verify current Devpost form fields and official deadline before submission.
 - [ ] Add no credentials, debug tokens, prompt transcripts, or personal information to the public repository or submission.

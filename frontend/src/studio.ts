@@ -56,8 +56,10 @@ export function previewHtml(project: StudioProject): string {
   const html = project.files.find(x => x.path === 'index.html')?.content || '';
   const css = project.files.find(x => x.path === 'style.css')?.content || '';
   const script = project.files.find(x => x.path === 'app.js')?.content || '';
-  return html.replace(/<link[^>]*href="style.css"[^>]*>/, '<style>' + css.replace(/<\/style/gi, '<\\/style') + '</style>')
-    .replace(/<script[^>]*src="app.js"[^>]*><\/script>/, '<script>' + script.replace(/<\/script/gi, '<\\/script') + '</script>');
+  const withAssets = html.replace(/<link[^>]*href=["']style.css["'][^>]*>/i, '<style>' + css.replace(/<\/style/gi, '<\\/style') + '</style>')
+    .replace(/<script[^>]*src=["']app.js["'][^>]*>\s*<\/script>/i, '<script>' + script.replace(/<\/script/gi, '<\\/script') + '</script>');
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; font-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  return withAssets.replace(/<head([^>]*)>/i, `<head$1>${policy}`);
 }
 export function exportProject(project: StudioProject): void {
   const blob = new Blob([json(project)], { type: 'application/json' });

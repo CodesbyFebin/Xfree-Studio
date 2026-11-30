@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Xfree Studio Companion",
+  "version": "0.1.0",
+  "description": "Save private prompt drafts locally and continue securely in Xfree Studio.",
+  "permissions": ["sidePanel", "storage", "clipboardWrite"],
+  "host_permissions": [],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Open Xfree Studio Companion" },
+  "side_panel": { "default_path": "panel.html" }
+}

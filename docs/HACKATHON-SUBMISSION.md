@@ -21,11 +21,11 @@ People with an early software idea often need help narrowing the user, first rel
 
 At runtime, `frontend/src/ai.ts` imports Firebase AI Logic's `getAI`, `getGenerativeModel`, and `InferenceMode`, creates a model, and calls `generateContent`. The cloud model is configured as `gemini-3.5-flash-lite`. Firebase App Check is required to initialize the AI client.
 
-The UI offers Hybrid, Device, and Cloud choices. Hybrid prefers on-device inference; Device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it clears the badge on failure.
+The UI offers Auto (Hybrid), On-device only, and Cloud only choices. Auto prefers on-device inference; On-device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it displays elapsed milliseconds and clears the badge on failure.
 
 This source and routing behavior are implemented. On deployed app source `625a68a`, a consented Cloud-only response returned `in_cloud` in 2.990 seconds. A later consented Hybrid request, when Gemini Nano was unavailable in the browser, returned `in_cloud` in 3.870 seconds. Successful on-device inference remains unverified. The app's consent-off and sensitive-prompt UI guards were observed, but a browser Network panel was unavailable; do not claim packet-level proof that no request was emitted.
 
-Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local starter builder uses templates and does not claim Gemini wrote or ran the files.
+Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local template generator is deterministic; a separate AI starter action uses Firebase AI Logic and validates generated files before showing them in a sandboxed preview. The Manifest V3 companion saves draft text locally and sends cloud work to the hosted app. These additions in the current source checkout have not yet been deployed or live-inference verified.
 
 ## What changed during the submission period
 
@@ -33,6 +33,9 @@ The public repository history begins on Nov 22, 2026 with a README-only initiali
 
 - Firebase AI Logic build-brief generation through the Web SDK, with Hybrid, Device, and Cloud modes, explicit per-prompt consent, a privacy router, and SDK-reported source display.
 - Firebase App Check, a token-availability diagnostic, and action-oriented AI error messages.
+- Firebase Remote Config client defaults and kill switches for cloud AI and AI starter generation, with a cloud model allowlist.
+- A separate structured Firebase AI Logic starter generation flow with source and latency receipts, bounded file output, isolated preview CSP, and local template fallback.
+- An offline Manifest V3 side panel for prompt drafts. It does not issue cloud requests; authenticated Firebase work continues on the reCAPTCHA-protected web origin.
 - Optional Firebase Authentication and owner-only Firestore project sync, with emulator-tested access and payload rules.
 - A local editable template workspace with in-browser preview and JSON export, plus a deterministic Know Your Agent concept screen.
 - Product and guide pages with prerendered metadata and generated sitemap, robots, and LLM index files.

@@ -25,7 +25,7 @@
 | Unit tests | Passed 4/4; `npm run test:unit` |
 | Firestore Emulator | Passed 11/11 rules tests; `npm test` |
 | Production build | Passed; 20 SEO content pages plus Studio, sitemap, robots, and LLM index. Vite reports a non-blocking Firebase bundle-size warning. |
-| Latest production build | Passed on source `3ce7a19`; 20 SEO content pages plus Studio, sitemap, robots, and LLM index. Vite reports a non-blocking Firebase bundle-size warning. |
+| Latest production build | Passed on source `c08c904`; 20 SEO content pages plus Studio, sitemap, robots, and LLM index. Vite reports a non-blocking Firebase bundle-size warning. |
 | Lint and unit tests | Passed after adding the AI preview CSP test; `npm run lint`; `npm run test:unit` (5/5). |
 | Patch whitespace | Passed; `git diff --check` |
 
@@ -35,7 +35,7 @@
 - Hosting release before Firestore hardening: version `bfe5184c2098a90f`, released 2026-11-29 18:01 IST from `main` commit `0d9266d` (PR #23). The App Check token diagnostic was observed on this deployment.
 - Prior Hosting version was `3314cc9b25933e01`, containing PR #21 app code; its earlier inference trace is superseded by the fresh check above.
 - Hosting release: version `9e9c00bc47caab4d`, released 2026-11-29 18:11:10 IST from app commit `625a68a`. Firestore rules were released successfully in the same deployment. CI and the local production build passed; Cloud-only returned `in_cloud` in 2,990 ms, and a later consented Hybrid request returned `in_cloud` in 3,870 ms on the same release.
-- Hosting deployment on 2026-11-30 from `main` source commit `3ce7a19` completed successfully. A fetch of the live Studio HTML and referenced bundles confirmed the new starter-generation UI, Remote Config policy code, and preview restriction copy are served. No AI-starter inference was sent during deployment verification; previous AI response evidence does not apply to this build.
+- Hosting deployment on 2026-11-30 from `main` source commit `c08c904` completed successfully. A fresh live `/studio/` load confirmed the refreshed XFree command HUD, mode selector, consent disclosure, and inference-status panel; fetched JavaScript matched the deployed build artifact. No AI inference was sent during deployment verification; previous AI response evidence does not apply to this build.
 - The Remote Config backend template was empty at inspection. A three-parameter proposal is prepared at `firebase-remoteconfig-proposal.json` in the local working directory, but was not published. Publishing replaces the full template; review it before applying.
 - Firebase billing was previously confirmed on Spark. This pass did not modify billing.
 

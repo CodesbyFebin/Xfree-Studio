@@ -1,10 +1,12 @@
 # Xfree Studio
 
-Xfree Studio is a privacy-explicit AI product architect for Web/Chrome. It turns a rough software idea into a structured MVP build brief, then lets you create, edit, preview, and export a starter locally. Firebase AI Logic powers the live “Auto”, “On-device only”, and “Cloud only” modes (`PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, and `ONLY_IN_CLOUD`). Each cloud-eligible prompt requires fresh consent; after a successful response, the app displays the SDK-reported inference source and latency.
+![Xfree Studio social preview: graphite and emerald circuit X](frontend/public/xfree-studio-og.png)
+
+Xfree Studio is a privacy-explicit AI product architect for Web/Chrome. It turns a rough software idea into a structured MVP build brief, then lets you create, edit, preview, and export a starter locally. Firebase AI Logic powers the **Hybrid**, **Device**, and **Cloud** modes (`PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, and `ONLY_IN_CLOUD`). Each cloud-eligible prompt requires fresh consent; after a successful response, the app displays the SDK-reported inference source and latency.
 
 **Live app:** [xfree-studio.web.app](https://xfree-studio.web.app) · **Platform:** Web/Chrome · **License:** Apache-2.0
 
-**#BuildHybridAI submission scope:** Web/Chrome. The side-panel extension is a local-draft companion that hands cloud inference off to the hosted app; it does not run Gemini Nano or Firebase AI Logic itself. Android and iOS apps are not part of this submission. A consented Hybrid response has been observed using `in_cloud`; successful on-device Gemini Nano inference remains unverified.
+**#BuildHybridAI submission scope:** Web/Chrome. The side-panel extension is a local-draft companion that hands cloud inference off to the hosted app; it does not run Gemini Nano or Firebase AI Logic itself. Android and iOS are not part of the verified submission. This source package includes Capacitor Android/iOS WebView shells to generate mobile builds; they do not implement native Firebase AI Logic hybrid inference. See [Mobile build instructions](docs/MOBILE-BUILD.md). A consented Hybrid response has been observed using `in_cloud`; successful on-device Gemini Nano inference remains unverified.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/CodesbyFebin/Xfree-Studio/ci.yml?branch=main&label=CI)](https://github.com/CodesbyFebin/Xfree-Studio/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -13,7 +15,7 @@ Xfree Studio is a privacy-explicit AI product architect for Web/Chrome. It turns
 
 ## What is verified
 
-On current deployed app source `668800d`, a consented Cloud-only request returned `in_cloud` in 3,588 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on current source `668800d`. With consent off, Cloud was refused and the filtered Network panel showed no `firebasevertexai` request. Device and Hybrid consent-off traces showed local-only routing and no cloud fallback; those two Network requests were not separately captured. A synthetic restricted prompt (`password: x`) failed closed with consent enabled and zero matching requests in the filtered Network panel. Device-only successful inference remains unverified. See [the evidence record](docs/EVIDENCE.md) for the build mapping and limits.
+On deployed app source `668800d`, a consented Cloud-only request returned `in_cloud` in 3,353 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on the same source. With consent off, Cloud was refused and the filtered Network panel showed no `firebasevertexai` request. Device and Hybrid consent-off traces showed local-only routing and no cloud fallback; those two Network requests were not separately captured. A synthetic restricted prompt (`password: x`) failed closed with consent enabled and zero matching requests in the filtered Network panel. Device-only successful inference remains unverified. See [the evidence record](docs/EVIDENCE.md) for the build mapping and limits.
 
 The current Hosting build was deployed on 2026-11-30 from source commit `668800d`. It includes schema-guided AI starter generation, the Remote Config policy client, the Chrome side-panel companion handoff, and the refreshed Studio command HUD with live inference-source and latency status. The current build was verified with consented Cloud and Hybrid requests; the Network-panel guard checks belong to source `c08c904` (the same routing code, before the copy-only update). The Remote Config backend template is currently empty, so in-app defaults apply until its proposed parameters are reviewed and published.
 
@@ -26,6 +28,10 @@ The Studio shell requires a network connection to load. After the page has loade
 ## Firebase AI Logic at runtime
 
 The web client initializes `getAI`, creates a model with `getGenerativeModel`, and calls `generateContent` in [`frontend/src/ai.ts`](frontend/src/ai.ts). Firebase App Check is required before the AI client initializes. A consent checkbox is reset after each prompt; changing modes does not count as consent. Remote Config provides a cloud kill switch, a starter-generation switch, and a server-published model choice constrained by a client allowlist. Configure its parameters by following [`docs/REMOTE-CONFIG.md`](docs/REMOTE-CONFIG.md); safe in-app defaults apply before a successful fetch or when fetching fails.
+
+![Illustrative Hybrid, Device, and Cloud inference routes](frontend/public/xfree-studio-inference-routing.png)
+
+*Illustration of the available routing choices; it is not a runtime trace or evidence of on-device model availability.*
 
 The workspace keeps deterministic local templates available and adds a separate Firebase AI Logic starter generator. The cloud response is schema-guided, restricted to a small static-file allowlist, size-checked, and rendered in a sandboxed iframe with a restrictive Content Security Policy. Review AI-generated code before use. The [Manifest V3 side-panel companion](extension/README.md) stores drafts locally and opens the hosted web app for App Check-protected cloud inference; the extension itself does not call Firebase.
 
@@ -59,10 +65,12 @@ Successful build briefs can be reopened from the History panel. The app stores t
 
 ## Hackathon materials
 
-- [Submission draft and demo script](docs/HACKATHON-SUBMISSION.md)
+- [Submission record and demo details](docs/HACKATHON-SUBMISSION.md)
 - [Evidence matrix and known gaps](docs/EVIDENCE.md)
 - [Repository audit](AUDIT.md)
 - [Firebase setup](docs/FIREBASE-SETUP.md)
+- [Submitted #BuildHybridAI project](https://devpost.com/software/xfree-studio-privacy-explicit-ai-build-briefs)
+- [Public demo video](https://youtu.be/tjGrozFcwf4)
 
 ## FAQ
 
@@ -76,4 +84,4 @@ Successful build briefs can be reopened from the History panel. The app stores t
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, quality commands, and pull request guidance. Please use the [issue templates](https://github.com/CodesbyFebin/Xfree-Studio/issues/new/choose) to report bugs or suggest features.
 
-The public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio) contains the Apache-2.0 license. No video or Devpost submission has been made as part of this repository work.
+The public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio) contains the Apache-2.0 license. The #BuildHybridAI project has been submitted on Devpost; the linked 24-second video demonstrates the verified Cloud inference path only. Gemini Nano on-device inference remains unverified.

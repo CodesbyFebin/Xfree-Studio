@@ -1,12 +1,14 @@
 # Runtime evidence matrix
 
-**Updated:** 2026-11-30 (Asia/Kolkata)
+**Updated:** 2026-12-01 (Asia/Kolkata)
 **Privacy:** This file intentionally stores no prompts, inference tokens, auth tokens, or request IDs.
 
 ## Inference and privacy checks
 
 | Check | Date / build | Device, browser, network | Local model | Mode / consent | App Check | SDK source / elapsed | Outcome |
 |---|---|---|---|---|---|---|---|
+| Recorded Cloud-only request | 2026-12-01; deployed source `668800d`; Hosting release ID unavailable | Mac desktop, Brave browser; online | Not relevant | Cloud / consent enabled for this prompt | AI request completed; no App Check error observed | `gemini-3.5-flash-lite`; `in_cloud` / 3,353 ms | **Verified and screen-recorded.** Live response badge and status panel observed in the [public demo](https://youtu.be/tjGrozFcwf4). Prompt text and request identifiers were not saved. |
+| Cloud-only request | 2026-12-01; deployed source `668800d`; Hosting release ID unavailable | Mac desktop, Brave browser; online | Not relevant | Cloud / consent enabled for this prompt | App Check diagnostic showed token available; AI request completed | `gemini-3.5-flash-lite`; `in_cloud` / 3,138 ms | **Verified on current deployed source `668800d`.** Live response, source badge, and status panel observed. Prompt text and request identifiers were not saved. |
 | Cloud-only request | 2026-11-30; deployed source `668800d`; Hosting release ID unavailable | Mac desktop, Brave browser with DevTools, online | Not relevant | Cloud / consent enabled for this prompt | Request completed through configured AI path | `gemini-3.5-flash-lite`; `in_cloud` / 3,588 ms | **Verified on current deployed source `668800d`.** Successful response and source badge observed; prompt text was not saved. |
 | Hybrid with consent, Nano unavailable | 2026-11-30; current deployed source `668800d`; Hosting release ID unavailable | Same browser; online | Unavailable in this browser | Hybrid / consent enabled for this prompt | Request completed through configured AI path | `gemini-3.5-flash-lite`; `PREFER_ON_DEVICE` → `in_cloud` / 3,130 ms | **Verified cloud fallback on current deployed source `668800d`.** The SDK reported `in_cloud`; this does not verify successful on-device inference. |
 | Cloud without consent | 2026-11-30; deployed source `c08c904` | Same browser; Network filter `firebasevertexai` | Not relevant | Cloud / consent off | Request refused before model call | No source / no elapsed time | **Verified:** UI refused the request and the filtered Network panel showed zero matching requests. |

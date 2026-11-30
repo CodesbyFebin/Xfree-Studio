@@ -4,7 +4,7 @@ import { join, route } from './privacy';
 import { enqueue, listJobs, removeJob, type Job } from './workflowQueue';
 
 export function WorkflowLab() {
-  const [input, setInput] = useState('Compare two approaches to an offline-first study planner');
+  const [input, setInput] = useState('Compare two approaches to a study planner that keeps data local');
   const [allow, setAllow] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [events, setEvents] = useState<string[]>([]);

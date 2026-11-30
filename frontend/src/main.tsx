@@ -21,7 +21,7 @@ const WorkflowLab = lazy(() => import('./WorkflowLab').then(module => ({ default
 const AgentTrustGate = lazy(() => import('./AgentTrustGate').then(module => ({ default: module.AgentTrustGate })));
 const StudioWorkspace = lazy(() => import('./StudioWorkspace').then((module) => ({ default: module.StudioWorkspace })));
 const suggestions = [
-  { icon: Code2, label: 'Plan a useful offline-first developer tool' },
+  { icon: Code2, label: 'Plan a developer tool that keeps data local' },
   { icon: FileText, label: 'Turn my idea into a weekend MVP' },
   { icon: WandSparkles, label: 'Design a private AI study companion' },
   { icon: Link2, label: 'Find the riskiest assumption in my idea' },

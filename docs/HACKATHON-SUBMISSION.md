@@ -13,6 +13,22 @@
 **Project URL:** https://xfree-studio.web.app
 **Repository:** https://github.com/CodesbyFebin/Xfree-Studio
 
+## Devpost paste-ready description — review draft
+
+**What it does**
+
+Xfree Studio helps independent builders turn an early software idea into a focused build brief and an editable starter workspace. Choose Auto (Hybrid), On-device only, or Cloud only for AI requests. Firebase AI Logic reports the inference source after a successful response, and the Studio status panel shows the source and elapsed time.
+
+Cloud processing requires explicit consent for each prompt. In a browser where Gemini Nano was unavailable, a consented Hybrid request completed through Firebase AI Logic cloud and reported `in_cloud`. A separate consented Cloud request also reported `in_cloud`. With consent off, Cloud, Device, and Hybrid refused or failed closed; the filtered Network panel showed zero matching Firebase AI Logic requests. A synthetic restricted prompt (`password: x`) also failed closed and emitted zero matching requests.
+
+The local starter workspace can create a deterministic template, edit files, preview the result, and export project JSON. These workspace actions continued after the network was disabled while the page was already loaded. The app shell requires network access to load; a cold offline reload failed. This is not offline AI. A successful on-device Gemini Nano response has not yet been verified.
+
+Firebase App Check protects the AI path. Optional Firebase Authentication and Cloud Firestore support owner-scoped project sync. Xfree Studio is an early-stage web app; AI outputs are drafts, and generated starter files are not automatically tested or production-reviewed.
+
+**Evidence limits**
+
+The observed Cloud and Hybrid source results are `in_cloud`; no successful `on_device` result is claimed. No cold-start offline support is claimed. See [`EVIDENCE.md`](EVIDENCE.md) for the tested build, timing, and exact outcomes.
+
 ## Problem and audience
 
 People with an early software idea often need help narrowing the user, first release, and next actions before they start building. Xfree Studio turns a short idea into a structured build brief, then offers a separate local template workspace for editing and previewing a starter. It is designed for independent builders, students, and small teams exploring an idea.
@@ -23,7 +39,7 @@ At runtime, `frontend/src/ai.ts` imports Firebase AI Logic's `getAI`, `getGenera
 
 The UI offers Auto (Hybrid), On-device only, and Cloud only choices. Auto prefers on-device inference; On-device is local-only; Cloud is cloud-only. Each cloud-eligible prompt requires explicit, per-prompt consent. Without consent, Cloud mode returns a refusal before model creation. A privacy router keeps recognized sensitive-pattern prompts on-device. The UI labels a completed response only when Firebase AI Logic provides a recognized `inferenceSource`; it displays elapsed milliseconds and clears the badge on failure.
 
-This source and routing behavior are implemented. On deployed app source `625a68a`, a consented Cloud-only response returned `in_cloud` in 2.990 seconds. A later consented Hybrid request, when Gemini Nano was unavailable in the browser, returned `in_cloud` in 3.870 seconds. Successful on-device inference remains unverified. The app's consent-off and sensitive-prompt UI guards were observed, but a browser Network panel was unavailable; do not claim packet-level proof that no request was emitted.
+This source and routing behavior are implemented. On deployed app source `c08c904`, a consented Cloud-only response returned `in_cloud` in 3,838 ms, and a consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 4,017 ms. With consent off, Cloud was refused and Device and Hybrid failed closed; the Network panel filtered to `firebasevertexai` showed zero matching requests in all three cases. A synthetic restricted prompt (`password: x`) with consent enabled also failed closed and emitted zero matching requests. Successful on-device inference remains unverified.
 
 Firebase Authentication and Firestore can optionally save a user's own project and Trust Gate demo history. Firestore rules limit access to the owner and validate records. The Know Your Agent screen is a deterministic concept demonstration, not a production identity or transaction-authorization system. The local template generator is deterministic; a separate AI starter action uses Firebase AI Logic and validates generated files before showing them in a sandboxed preview. The Manifest V3 companion saves draft text locally and sends cloud work to the hosted app. The Hosting bundle was deployed on 2026-11-30 from source `c08c904`; the Studio command HUD shows the selected mode, latest verified response source, and latency only after a successful response. The most recent verified AI responses belong to earlier source `625a68a`; AI-starter live inference remains unverified. The extension is a local source package, not a Chrome Web Store release. The Remote Config backend template is still empty and must be reviewed and published before its parameters can override the app defaults.
 
@@ -35,7 +51,7 @@ The public repository history begins on Nov 22, 2026 with a README-only initiali
 - Firebase App Check, a token-availability diagnostic, and action-oriented AI error messages.
 - Firebase Remote Config client defaults and kill switches for cloud AI and AI starter generation, with a cloud model allowlist.
 - A separate structured Firebase AI Logic starter generation flow with source and latency receipts, bounded file output, isolated preview CSP, and local template fallback.
-- An offline Manifest V3 side panel for prompt drafts. It does not issue cloud requests; authenticated Firebase work continues on the reCAPTCHA-protected web origin.
+- A Manifest V3 side panel for local prompt drafts. It does not issue cloud requests; authenticated Firebase work continues on the reCAPTCHA-protected web origin.
 - Optional Firebase Authentication and owner-only Firestore project sync, with emulator-tested access and payload rules.
 - A local editable template workspace with in-browser preview and JSON export, plus a deterministic Know Your Agent concept screen.
 - Product and guide pages with prerendered metadata and generated sitemap, robots, and LLM index files.
@@ -48,7 +64,7 @@ The public repository history begins on Nov 22, 2026 with a README-only initiali
 - On-device availability depends on supported desktop Chrome and a prepared local Gemini Nano model. No successful on-device response is currently verified.
 - The consented Hybrid-to-cloud path has been observed once with source `in_cloud`; a successful on-device response is not verified. The interface's selected mode is not proof of the returned inference source.
 - Cloud requests require explicit consent and are subject to Firebase model availability and quota. The latest recorded results are in [the evidence matrix](EVIDENCE.md).
-- The app's offline workspace behavior needs a real offline smoke test before describing it in a video. AI is not claimed to work offline.
+- The Studio shell requires a network connection to load. After the page is loaded, deterministic local starter generation, editing, preview, and JSON export work if the connection drops. A cold offline reload failed with `ERR_INTERNET_DISCONNECTED`; no service-worker shell cache is present. This is not offline AI, and on-device Gemini Nano remains unverified.
 - The Trust Gate uses simulated signals and does not make real banking or agent-identity decisions.
 - Generated briefs are planning suggestions, not code execution, tests, security review, or professional advice.
 
@@ -72,7 +88,7 @@ Enable consent for this prompt only, submit a short harmless idea, and wait for 
 
 ### 1:20–2:05 — Local starter workspace
 
-Open the Projects workspace, create a template, edit a file, show the preview, and export if these steps are verified on the final build. Only call this “offline” if the same workflow has also been completed with the browser network disabled. Do not suggest the model generated the template files.
+Load Studio while online, then disable the browser network without reloading. Create a local template, edit a file, show the preview, and export the project JSON. Say: “Once the page is loaded, creating, editing, previewing and exporting a local starter works if the connection drops.” Do not imply cold-start support or offline AI, and do not suggest the model generated the deterministic template files.
 
 ### 2:05–2:30 — Close
 
@@ -83,10 +99,10 @@ Show the three mode choices and summarize the consent boundary. Say that the sou
 ## Readiness checklist
 
 - [ ] Confirm the submission-period changes against git history and complete the pre-existing-code disclosure.
-- [ ] Deploy the exact verified commit and capture its Hosting release/version identifier.
-- [ ] Re-run one Cloud-only consented request on that deployment; record its returned source and elapsed time in `docs/EVIDENCE.md`.
-- [ ] Capture the consent-off browser Network panel and mark the result in `docs/EVIDENCE.md`.
-- [ ] Test local workspace editing and export while offline before claiming offline workspace behavior.
+- [x] Deploy source `c08c904`. Firebase CLI confirmed the Hosting site; the release identifier was unavailable because the Firebase Hosting API is disabled, and was not enabled for lookup.
+- [x] Re-run consented Cloud and Hybrid requests on deployed source `c08c904`; both returned `in_cloud`.
+- [x] Capture consent-off Cloud, Device, Hybrid, and restricted-prompt checks in the browser Network panel; all showed zero matching `firebasevertexai` requests.
+- [x] Test local workspace editing and export after disabling the network in-session. Cold offline reload fails; use only the qualified wording above.
 - [ ] Capture on-device or Hybrid only if a real result and SDK source are observed; otherwise retain “Unverified.”
 - [ ] Record a real English video no longer than three minutes, make it publicly viewable on YouTube, and add its URL to the eventual entry.
 - [ ] Verify current Devpost form fields and official deadline before submission.

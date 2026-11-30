@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { classifyAIError } from '../src/aiErrors';
 import { assertCloudConsent, route } from '../src/privacy';
+import { generateProject, previewHtml } from '../src/studio';
 
 test('Hybrid remains on-device preferred even for multi-step prompts', () => {
   const result = route('Find and compare three ways to test this idea', 'PUBLIC', 'Hybrid');
@@ -40,4 +41,15 @@ test('AI errors map to actionable, non-technical categories', () => {
     assert.ok(result.message.length > 0);
     assert.equal(result.message.includes(detail), false);
   }
+});
+
+test('workspace preview inlines local files and denies external requests', () => {
+  const project = generateProject('A tiny offline notes app');
+  const html = previewHtml(project);
+  assert.match(html, /Content-Security-Policy/);
+  assert.match(html, /connect-src 'none'/);
+  assert.match(html, /<style>/);
+  assert.match(html, /<script>/);
+  assert.doesNotMatch(html, /href="style\.css"/);
+  assert.doesNotMatch(html, /src="app\.js"/);
 });

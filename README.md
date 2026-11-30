@@ -1,6 +1,6 @@
 # Xfree Studio
 
-Xfree Studio helps browser users turn a software idea into a focused build brief, then create, edit, preview, and export a local starter project. Its AI assistant uses Firebase AI Logic and exposes three modes: Hybrid, Device, and Cloud.
+Xfree Studio helps browser users turn a software idea into a focused build brief, then create, edit, preview, and export a local starter project. Its AI assistant uses Firebase AI Logic with Auto (Hybrid), On-device only, and Cloud only modes.
 
 **Live app:** [xfree-studio.web.app](https://xfree-studio.web.app) · **Platform:** Web/Chrome · **License:** Apache-2.0
 
@@ -8,11 +8,15 @@ Xfree Studio helps browser users turn a software idea into a focused build brief
 
 A consented Cloud-only request on deployed app source `625a68a` completed with model `gemini-3.5-flash-lite`; Firebase AI Logic reported `in_cloud` in 2.990 seconds. A later consented Hybrid request, in a browser where Gemini Nano was unavailable, reported `in_cloud` in 3.870 seconds. Device-only inference remains unverified. Cloud, Device, and Hybrid consent-off attempts were refused or failed closed in the UI; the browser Network panel was not available, so transport-level no-request behavior is unverified. See [the evidence record](docs/EVIDENCE.md) for the release mapping and limits.
 
+The current source changes add schema-guided AI starter generation, a Remote Config policy client, and an offline Chrome side-panel companion. These newer paths have not yet been deployed or verified with live inference; do not treat the older hosted results above as proof for them.
+
 The app requires fresh, explicit consent before each cloud-eligible prompt. Without consent, Cloud mode refuses the request. Hybrid prefers the device model; cloud fallback is allowed only with consent. Sensitive-pattern routing stays on-device. A result gets a source badge only when the SDK returns a successful response with a recognized inference source. Hybrid-to-cloud completion has been observed; successful on-device Gemini Nano inference has not.
 
 ## Firebase AI Logic at runtime
 
-The web client initializes `getAI`, creates a model with `getGenerativeModel`, and calls `generateContent` in [`frontend/src/ai.ts`](frontend/src/ai.ts). The cloud model is selected by the `FIREBASE_AI_CLOUD_MODEL` constant. Firebase App Check is required before the AI client initializes. A consent checkbox is reset after each prompt; changing modes does not count as consent.
+The web client initializes `getAI`, creates a model with `getGenerativeModel`, and calls `generateContent` in [`frontend/src/ai.ts`](frontend/src/ai.ts). Firebase App Check is required before the AI client initializes. A consent checkbox is reset after each prompt; changing modes does not count as consent. Remote Config provides a cloud kill switch, a starter-generation switch, and a server-published model choice constrained by a client allowlist. Configure its parameters by following [`docs/REMOTE-CONFIG.md`](docs/REMOTE-CONFIG.md); safe in-app defaults apply before fetch and offline.
+
+The workspace keeps deterministic local templates available and adds a separate Firebase AI Logic starter generator. The cloud response is schema-guided, restricted to a small static-file allowlist, size-checked, and rendered in a sandboxed iframe with a restrictive Content Security Policy. Review AI-generated code before use. The [Manifest V3 side-panel companion](extension/README.md) stores drafts locally and opens the hosted web app for App Check-protected cloud inference; the extension itself does not call Firebase.
 
 Optional Firebase Authentication and Cloud Firestore support private project sync. Firestore rules restrict records to their owner and validate the data shape and size. The Know Your Agent screen is a deterministic concept demo: its sample factors do not verify a live agent or authorize financial actions. App Check attests the app request context; it does not identify an agent.
 

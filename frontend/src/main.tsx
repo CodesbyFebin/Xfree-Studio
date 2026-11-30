@@ -4,6 +4,7 @@ import { ArrowRight, Bell, BrainCircuit, Check, Cloud, Code2, FileText, Folder, 
 import { generateBuildBrief, prepareOnDeviceModel, userFacingAIError, type AIChoice, type InferenceSource } from './ai';
 import { route, type RoutingTrace } from './privacy';
 import { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
+import { refreshRemotePolicy } from './remoteConfig';
 import { checkAppCheckToken, type AppCheckDiagnostic } from './firebaseApp';
 import './style.css';
 import { Landing } from './Landing';
@@ -57,6 +58,8 @@ function App() {
   const recognition = useRef<SpeechAPI | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => () => { recognition.current?.stop(); }, []);
+  const [, setPolicyRevision] = useState(0);
+  useEffect(() => { void refreshRemotePolicy().finally(() => setPolicyRevision(value => value + 1)); }, []);
   async function send(value = prompt) {
     const text = value.trim();
     if (!text || sending) return;
@@ -154,7 +157,7 @@ function App() {
     <header className="topbar">
       <button className="icon-button menu-toggle" aria-label="Open menu" onClick={() => setDrawer(!drawer)}><Menu /></button>
       <div className="wordmark"><div><strong><i>X</i>Free</strong> <b>Studio</b></div><small>APP.XFREE.IN</small></div>
-      <div className="mode-switch" role="group" aria-label="AI inference mode"><button aria-pressed={mode === 'Hybrid'} className={mode === 'Hybrid' ? 'selected' : ''} onClick={() => setMode('Hybrid')}><Sparkles size={15}/> Hybrid</button><button aria-pressed={mode === 'On-device'} className={mode === 'On-device' ? 'selected' : ''} onClick={() => setMode('On-device')}><span className="online-dot"/> Device</button><button aria-pressed={mode === 'Cloud'} className={mode === 'Cloud' ? 'selected' : ''} onClick={() => setMode('Cloud')}><Cloud size={15}/> Cloud</button></div>
+      <div className="mode-switch" role="group" aria-label="AI inference mode"><button aria-pressed={mode === 'Hybrid'} className={mode === 'Hybrid' ? 'selected' : ''} onClick={() => setMode('Hybrid')}><Sparkles size={15}/> Auto</button><button aria-pressed={mode === 'On-device'} className={mode === 'On-device' ? 'selected' : ''} onClick={() => setMode('On-device')}><span className="online-dot"/> On-device</button><button aria-pressed={mode === 'Cloud'} className={mode === 'Cloud' ? 'selected' : ''} onClick={() => setMode('Cloud')}><Cloud size={15}/> Cloud</button></div>
       <div className="top-actions"><button className="icon-button" aria-label="Notifications" onClick={() => setNotice('No new notifications.')}><Bell /></button><button className="icon-button" aria-label="Toggle light and dark theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Settings /></button></div>
     </header>
     <main className="dashboard">
@@ -171,7 +174,7 @@ function App() {
             <div className="emblem" aria-label="Xfree emblem"><span className="emblem-left">X</span><span className="emblem-right">X</span><span className="emblem-core"/></div>
             <div className="orb-caption">LISTENING · THINKING · DOING</div>
           </div>
-          <div className="greeting"><h1>Build ideas into <em>better briefs.</em></h1><p aria-live="polite">{reply}</p>{trace && <details open><summary>Hybrid Trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'}</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={diagnoseAppCheck}>{checkingAppCheck ? 'Checking App Check…' : 'Check App Check'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Prepare Gemini Nano first for local inference · Chrome desktop 139+'}</span></div></div>
+          <div className="greeting"><h1>Build ideas into <em>better briefs.</em></h1><p aria-live="polite">{reply}</p>{trace && <details open><summary>Hybrid Trace</summary><pre style={{whiteSpace:'pre-wrap',textAlign:'left'}}>{JSON.stringify(trace, null, 2)}</pre></details>}{inferenceSource && <><span className="inference-badge">{inferenceSource === 'on_device' ? '✳ GEMINI NANO · ON DEVICE' : '☁ FIREBASE AI LOGIC · CLOUD'} · {trace?.latencyMs ?? '—'} ms</span>{trace?.cloudAllowed && <button className="build-idea-action" type="button" onClick={() => setTab('Projects')}>Build a starter from this idea <ArrowRight size={15}/></button>}</>}<div className="ai-controls"><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={prepareDevice}>{preparing ? 'Preparing local model…' : 'Prepare Gemini Nano'}</button><button className="prepare-button" type="button" disabled={!hybridAIReady || preparing || sending || checkingAppCheck} onClick={diagnoseAppCheck}>{checkingAppCheck ? 'Checking App Check…' : 'Check App Check'}</button><span>{!hybridAIReady ? 'Add Firebase + App Check config to enable AI' : 'Prepare Gemini Nano first for local inference · Chrome desktop 139+'}</span></div></div>
           <div className="voice-row"><button className="round-control" aria-label="Start or stop voice recognition" disabled={!publicInput} onClick={speak}><Mic size={32}/></button><div className={'waveform ' + (listening ? 'is-listening' : '')} aria-hidden="true">{Array.from({length:59},(_,i)=><span key={i} style={{height: (7 + Math.abs(Math.sin(i*1.7)*Math.cos(i*.34))*50)+'px'}} />)}</div><button className="round-control" aria-label="Use keyboard" onClick={() => document.getElementById('command-input')?.focus()}><Keyboard size={28}/></button></div>
           <div className="voice-caption">{listening ? 'Listening… tap to stop' : 'Tap to speak'}<small>{listening ? 'Microphone is active' : 'or type your request below'}</small></div>
           <div className="suggestions">{suggestions.map(({icon:Icon,label})=><button key={label} onClick={() => {setPrompt(label);setNotice('Prompt ready. Choose Hybrid, Device, or Cloud, then send it.');}}><Icon size={19}/>{label}</button>)}</div>

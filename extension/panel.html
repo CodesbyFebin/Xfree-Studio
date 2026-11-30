@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Xfree Studio Companion</title>
+    <link rel="stylesheet" href="panel.css">
+  </head>
+  <body>
+    <header><span class="mark">X</span><div><strong>XFree Studio</strong><small>LOCAL COMPANION</small></div><span class="local-pill">● PRIVATE</span></header>
+    <main>
+      <p class="eyebrow">YOUR PRIVATE SCRATCHPAD</p>
+      <h1>Keep the idea.<br><em>Build it when ready.</em></h1>
+      <p class="note">Drafts stay in this browser profile. Nothing is sent to Firebase from this extension.</p>
+      <label for="draft">Project idea</label>
+      <textarea id="draft" maxlength="1200" placeholder="What should your app help someone do?"></textarea>
+      <div class="actions"><button id="save" type="button">Save locally</button><button id="open" class="secondary" type="button">Continue in Xfree Studio ↗</button></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section><strong>Cloud AI and sync</strong><p>Continue in the web app to use Firebase AI Logic, explicit cloud consent, App Check, and owner-only Firestore sync.</p></section>
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>

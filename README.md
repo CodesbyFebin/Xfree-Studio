@@ -1,12 +1,12 @@
 # Xfree Studio
 
-Xfree Studio helps browser users turn a software idea into a focused build brief, then create, edit, preview, and export a local starter project. Its AI assistant uses Firebase AI Logic with Auto (Hybrid), On-device only, and Cloud only modes.
+Xfree Studio helps browser users turn a software idea into a focused build brief, then create, edit, preview, and export a local starter project. The live mode selector displays “Auto”, “On-device only”, and “Cloud only”. In the AI code these choices are Hybrid, On-device, and Cloud, mapped to Firebase AI Logic’s `PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, and `ONLY_IN_CLOUD` modes.
 
 **Live app:** [xfree-studio.web.app](https://xfree-studio.web.app) · **Platform:** Web/Chrome · **License:** Apache-2.0
 
 ## What is verified
 
-On current deployed app source `668800d`, a consented Cloud-only request returned `in_cloud` in 3,588 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on current source `668800d`. With consent off, Cloud was refused and Device and Hybrid failed closed; the filtered Network panel showed zero `firebasevertexai` requests for all three. A synthetic restricted prompt (`password: x`) also failed closed with consent enabled and zero matching requests. Device-only successful inference remains unverified. See [the evidence record](docs/EVIDENCE.md) for the build mapping and limits.
+On current deployed app source `668800d`, a consented Cloud-only request returned `in_cloud` in 3,588 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on current source `668800d`. With consent off, Cloud was refused and the filtered Network panel showed no `firebasevertexai` request. Device and Hybrid consent-off traces showed local-only routing and no cloud fallback; those two Network requests were not separately captured. A synthetic restricted prompt (`password: x`) failed closed with consent enabled and zero matching requests in the filtered Network panel. Device-only successful inference remains unverified. See [the evidence record](docs/EVIDENCE.md) for the build mapping and limits.
 
 The current Hosting build was deployed on 2026-11-30 from source commit `668800d`. It includes schema-guided AI starter generation, the Remote Config policy client, the Chrome side-panel companion handoff, and the refreshed Studio command HUD with live inference-source and latency status. The current build was verified with consented Cloud and Hybrid requests; the Network-panel guard checks belong to source `c08c904` (the same routing code, before the copy-only update). The Remote Config backend template is currently empty, so in-app defaults apply until its proposed parameters are reviewed and published.
 
@@ -22,7 +22,7 @@ The web client initializes `getAI`, creates a model with `getGenerativeModel`, a
 
 The workspace keeps deterministic local templates available and adds a separate Firebase AI Logic starter generator. The cloud response is schema-guided, restricted to a small static-file allowlist, size-checked, and rendered in a sandboxed iframe with a restrictive Content Security Policy. Review AI-generated code before use. The [Manifest V3 side-panel companion](extension/README.md) stores drafts locally and opens the hosted web app for App Check-protected cloud inference; the extension itself does not call Firebase.
 
-Optional Firebase Authentication and Cloud Firestore support private project sync. Firestore rules restrict records to their owner and validate the data shape and size. The Know Your Agent screen is a deterministic concept demo: its sample factors do not verify a live agent or authorize financial actions. App Check attests the app request context; it does not identify an agent.
+Optional Firebase Authentication and Cloud Firestore provide signed-in, owner-scoped project sync. Remote Config is called at startup and supplies client policy/model values; the current published template is empty, so the in-app defaults are active. Firestore rules restrict records to their owner and validate the data shape and size. The Know Your Agent screen is a deterministic concept demo: its sample factors do not verify a live agent or authorize financial actions. App Check attests the app request context; it does not identify an agent.
 
 ## Run locally
 
@@ -42,7 +42,7 @@ npm run dev
 ## Project boundaries
 
 - The AI produces a written project brief. The starter builder uses local templates; it does not claim that Gemini generated or ran those files.
-- Device inference depends on supported desktop Chrome, browser settings, and a locally available model. See [the Firebase hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
+- On-device Gemini Nano was not demonstrated. The app shell does not cold-load offline; local starter actions work only after the page is loaded and the network drops. Tests with `gemini-3.8-flash` timed out, so the current default is `gemini-3.5-flash-lite`; free-tier quotas apply. Device inference also depends on supported desktop Chrome, browser settings, and a locally available model. See [the Firebase hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
 - The separate `backend/` Rust workspace and `deploy/` files are experimental, are not called by the Firebase AI Logic path, and are not part of the Web/Chrome demo.
 - Search metadata and prerendered pages improve crawlability but do not guarantee rankings.
 

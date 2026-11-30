@@ -4,7 +4,7 @@ The web client has safe in-app defaults and fetches Remote Config at startup. If
 
 | Parameter | Default | Effect |
 | --- | --- | --- |
-| `cloud_ai_enabled` | `true` | UX kill switch. When false, Cloud requests are blocked and Auto is forced to On-device only. This is not a security boundary; keep Firebase AI Logic App Check enforcement enabled. |
+| `cloud_ai_enabled` | `true` | UX kill switch. When false, Cloud requests are blocked and Hybrid (labeled “Auto” in the live selector) is forced to On-device only. This is not a security boundary; keep Firebase AI Logic App Check enforcement enabled. |
 | `starter_generation_enabled` | `true` | Enables or hides Firebase AI Logic starter generation at runtime. |
 | `cloud_model` | `gemini-3.5-flash-lite` | Selected model. Client only accepts `gemini-3.5-flash-lite` or `gemini-3.8-flash`; any other value falls back to the default. |
 

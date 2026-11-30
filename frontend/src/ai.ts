@@ -14,7 +14,8 @@ export { classifyAIError, userFacingAIError } from './aiErrors';
 
 export type AIChoice = 'Hybrid' | 'On-device' | 'Cloud';
 export type InferenceSource = 'on_device' | 'in_cloud';
-export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace };
+export type AutomaticFallbackEvent = { label: 'Automatic Fallback'; reason: string; source: 'in_cloud' };
+export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace; automaticFallback?: AutomaticFallbackEvent };
 import { assertCloudConsent, route, type RoutingTrace, type PrivacyLabel } from './privacy';
 
 export const currentCloudModel = () => configuredCloudModel();
@@ -155,11 +156,33 @@ export async function prepareOnDeviceModel(onProgress?: (progress: number) => vo
   await createModel('On-device').initializeDeviceModel(onProgress);
 }
 
+function isLocalModelFailure(error: unknown): boolean {
+  const details: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (current instanceof Error) {
+      details.push(current.name, current.message);
+      current = (current as Error & { cause?: unknown }).cause;
+    } else if (typeof current === 'object') {
+      const record = current as { code?: unknown; message?: unknown; name?: unknown; cause?: unknown };
+      details.push(String(record.name ?? ''), String(record.code ?? ''), String(record.message ?? ''));
+      current = record.cause;
+    } else {
+      details.push(String(current));
+      break;
+    }
+  }
+  const detail = details.join(' ');
+  return /(?:gemini nano|on[- ]device model|local model|prompt api|language model).{0,100}(?:unavailable|not available|unsupported|failed|failure|error|initiali[sz]ation)/i.test(detail)
+    || /(?:unavailable|not available|unsupported|failed|failure|error|initiali[sz]ation).{0,100}(?:gemini nano|on[- ]device model|local model|prompt api|language model)/i.test(detail);
+}
+
 export async function generateBuildBrief(
   idea: string,
   choice: AIChoice,
   onModelProgress?: (progress: number) => void,
   label: PrivacyLabel = 'LOCAL_ONLY',
+  onAutomaticFallback?: (event: AutomaticFallbackEvent) => void,
 ): Promise<BuildBrief> {
   let trace = route(idea, label, choice);
   // A consented but sensitive prompt is routed on-device; lack of consent is
@@ -172,17 +195,42 @@ export async function generateBuildBrief(
   const model = createModel(effective);
   const started = performance.now();
 
+  const request = `You are X, a practical product and software studio partner. Turn this rough idea into a clear, achievable project brief for a real audience. Include one primary user problem, a small first release, a testable success signal, and concrete next steps. Never claim to have created or run files. Return plain text with headings: Outcome, MVP, Build sequence, Risks. Keep it concise.
+
+Idea:
+${idea.trim().slice(0, 3000)}`;
+  const canFallback = choice === 'Hybrid' && trace.cloudAllowed && policyAllowsCloud;
+  let automaticFallback: AutomaticFallbackEvent | undefined;
+  let result: Awaited<ReturnType<typeof model.generateContent>> | undefined;
+  const announceFallback = (reason: string) => {
+    automaticFallback = { label: 'Automatic Fallback', reason, source: 'in_cloud' };
+    onAutomaticFallback?.(automaticFallback);
+  };
+
   if (effective !== 'Cloud') {
     const preparation = model.initializeDeviceModel(onModelProgress);
     if (effective === 'On-device') {
       try { await preparation; } catch { throw new Error('BLOCKED: on-device unavailable; cloud fallback denied.'); }
+    } else {
+      try {
+        await preparation;
+      } catch (error) {
+        if (!canFallback) throw error;
+        announceFallback('Gemini Nano was unavailable during preparation; retrying with Firebase AI Logic cloud.');
+        result = await createModel('Cloud').generateContent(request);
+      }
     }
-    else void preparation.catch(() => undefined);
   }
 
-  const result = await model.generateContent(
-    `You are X, a practical product and software studio partner. Turn this rough idea into a clear, achievable project brief for a real audience. Include one primary user problem, a small first release, a testable success signal, and concrete next steps. Never claim to have created or run files. Return plain text with headings: Outcome, MVP, Build sequence, Risks. Keep it concise.\n\nIdea:\n${idea.trim().slice(0, 3000)}`,
-  );
+  if (!result) {
+    try {
+      result = await model.generateContent(request);
+    } catch (error) {
+      if (!canFallback || !isLocalModelFailure(error)) throw error;
+      announceFallback('Gemini Nano reported a local-model error; retrying with Firebase AI Logic cloud.');
+      result = await createModel('Cloud').generateContent(request);
+    }
+  }
   const text = result.response.text().trim();
   const source = result.response.inferenceSource;
   if (!text) throw new Error('The model returned an empty response. Try a more specific idea.');
@@ -190,5 +238,8 @@ export async function generateBuildBrief(
     throw new Error('Firebase AI Logic returned a response without an inference source.');
   }
   if (!trace.cloudAllowed && source !== 'on_device') throw new Error('POLICY_VIOLATION: unexpected inference source');
-  return { text, source, trace: { ...trace, source, latencyMs: Math.round(performance.now() - started) } };
+  if (!automaticFallback && canFallback && source === 'in_cloud') {
+    announceFallback('Firebase AI Logic reported an in-cloud response for Hybrid mode.');
+  }
+  return { text, source, trace: { ...trace, source, latencyMs: Math.round(performance.now() - started) }, automaticFallback };
 }

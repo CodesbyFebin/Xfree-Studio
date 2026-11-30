@@ -10,7 +10,7 @@ const actions = [
   { title: 'Choose an inference mode', group: 'Privacy', detail: 'Compare local-only, hybrid fallback, and Firebase cloud modes.', icon: Lock, prompt: 'Explain the local, hybrid, and cloud inference choices in XFree Studio.' },
 ];
 const categories = [
-  { title: 'Developer', text: 'Code. Build. Debug.', icon: Code2, prompt: 'Create a useful offline-first developer tool.' },
+  { title: 'Developer', text: 'Code. Build. Debug.', icon: Code2, prompt: 'Create a developer tool that keeps data local.' },
   { title: 'AI Studio', text: 'Create. Analyze. Plan.', icon: BrainCircuit, prompt: 'Turn my idea into a weekend MVP.' },
   { title: 'Trust & safety', text: 'Identity. Scope. Human review.', icon: ShieldCheck, trust: true },
   { title: 'Projects', text: 'Edit. Preview. Export.', icon: Folder, prompt: 'Create a small, accessible web app starter.' },

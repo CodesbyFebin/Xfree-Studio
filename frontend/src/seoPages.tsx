@@ -386,7 +386,7 @@ export const SEO_PAGES: SEOPage[] = [
     faqs: [
       { question: 'Does Gemini Nano require a download?', answer: 'The browser may need to prepare or download local model data. XFree exposes a preparation action and reports when preparation is unavailable.' },
       { question: 'Is the cloud model always newer or better?', answer: 'Model quality and capability depend on current versions and task. Do not assume one route is universally better; check model documentation and validate important answers.' },
-      { question: 'Can Hybrid run without internet?', answer: 'The on-device portion may work offline after the model and app are available, but any consented cloud fallback requires network access.' }
+      { question: 'Can Hybrid run without internet?', answer: 'The on-device portion may work without network access only after the app shell is loaded and the local model is prepared. A cold offline reload is not supported, and any consented cloud fallback requires network access.' }
     ], related: ['/features/hybrid-ai','/features/private-local-ai','/features/firebase-ai-logic','/guides/local-vs-cloud-ai']
   },
   {

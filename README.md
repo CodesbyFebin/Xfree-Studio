@@ -6,6 +6,11 @@ Xfree Studio is a privacy-explicit AI product architect for Web/Chrome. It turns
 
 **#BuildHybridAI submission scope:** Web/Chrome. The side-panel extension is a local-draft companion that hands cloud inference off to the hosted app; it does not run Gemini Nano or Firebase AI Logic itself. Android and iOS apps are not part of this submission. A consented Hybrid response has been observed using `in_cloud`; successful on-device Gemini Nano inference remains unverified.
 
+[![CI](https://img.shields.io/github/actions/workflow/status/CodesbyFebin/Xfree-Studio/ci.yml?branch=main&label=CI)](https://github.com/CodesbyFebin/Xfree-Studio/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://xfree-studio.web.app)
+[![Firebase AI Logic](https://img.shields.io/badge/Firebase-AI%20Logic-orange)](https://firebase.google.com/docs/ai-logic)
+
 ## What is verified
 
 On current deployed app source `668800d`, a consented Cloud-only request returned `in_cloud` in 3,588 ms. A consented Hybrid request in a browser where Gemini Nano was unavailable returned `in_cloud` in 3,130 ms on current source `668800d`. With consent off, Cloud was refused and the filtered Network panel showed no `firebasevertexai` request. Device and Hybrid consent-off traces showed local-only routing and no cloud fallback; those two Network requests were not separately captured. A synthetic restricted prompt (`password: x`) failed closed with consent enabled and zero matching requests in the filtered Network panel. Device-only successful inference remains unverified. See [the evidence record](docs/EVIDENCE.md) for the build mapping and limits.
@@ -41,6 +46,10 @@ npm run dev
 
 `npm test` runs the unit tests and Firestore Emulator rules tests. The unit tests cover privacy routing and error classification. The emulator suite checks signed-out and cross-account denial, immutable owner and creation time, invalid payloads, and byte-bounded project files.
 
+## Local inference history
+
+Successful build briefs can be reopened from the History panel. The app stores the prompt, response, inference source, latency, and trace in this browser's local storage; it does not sync that history to Firebase. Clearing browser storage removes it.
+
 ## Project boundaries
 
 - The AI produces a written project brief. The starter builder uses local templates; it does not claim that Gemini generated or ran those files.
@@ -54,5 +63,17 @@ npm run dev
 - [Evidence matrix and known gaps](docs/EVIDENCE.md)
 - [Repository audit](AUDIT.md)
 - [Firebase setup](docs/FIREBASE-SETUP.md)
+
+## FAQ
+
+**Does Xfree Studio always run Gemini Nano?** No. Hybrid mode prefers Gemini Nano when available and Firebase AI Logic reports which source answered. Cloud fallback requires per-prompt consent. Successful on-device Gemini Nano inference has not yet been verified for this project.
+
+**Does the app load offline?** No. The app shell needs a network connection on first load. After it is loaded, local starter editing, preview, and export can continue if the connection drops.
+
+**Where is inference history stored?** In the current browser's local storage. It is not sent to Firebase or synced across devices.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, quality commands, and pull request guidance. Please use the [issue templates](https://github.com/CodesbyFebin/Xfree-Studio/issues/new/choose) to report bugs or suggest features.
 
 The public [GitHub repository](https://github.com/CodesbyFebin/Xfree-Studio) contains the Apache-2.0 license. No video or Devpost submission has been made as part of this repository work.

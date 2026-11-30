@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a reproducible issue in Xfree Studio
+body:
+  - type: markdown
+    attributes:
+      value: "Please do not include credentials, App Check tokens, private prompts, or personal information."
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Include the expected and actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open ...\n2. Choose ...\n3. Observe ..."
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: "Chrome 139, Firefox ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Inference mode
+      options:
+        - Hybrid
+        - On-device
+        - Cloud
+        - Not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted error or logs
+      description: Remove tokens, keys, email addresses, and prompt contents.
+      render: text
+    validations:
+      required: false

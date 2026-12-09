@@ -6,7 +6,9 @@ import { createServer } from 'vite';
 
 const root = process.cwd();
 const dist = path.join(root, 'dist');
-const site = 'https://xfree-studio.web.app';
+const unified = process.env.XFREE_WEB_SUBPATH === '1';
+const site = unified ? 'https://xfree.in/studio' : 'https://xfree-studio.web.app';
+const canonicalUrl = p => unified ? `${site}/${p.replace(/^\/+|\/+$/g, '')}${p === '/' ? '' : '/'}` : `${site}${p}`;
 const vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 try {
   const [{ SEO_PAGES, SeoPageView }, { Landing }] = await Promise.all([
@@ -23,10 +25,11 @@ try {
   };
 
   const htmlFor = (markup, { title, description, path: pagePath, schema, canonical = true }) => {
-    const url = `${site}${pagePath}`;
+    const url = canonicalUrl(pagePath);
     const tags = [
       `<meta name="description" content="${escapeAttr(description)}" />`,
       canonical ? `<link rel="canonical" href="${url}" />` : '',
+      unified ? '<meta name="robots" content="noindex, follow" />' : '',
       `<meta property="og:type" content="website" />`,
       `<meta property="og:title" content="${escapeAttr(title)}" />`,
       `<meta property="og:description" content="${escapeAttr(description)}" />`,
@@ -43,7 +46,7 @@ try {
       .replace('<div id="root"></div>', `<div id="root">${markup}</div>`);
   };
 
-  const pages = [{ path: '/', title: 'XFree App — XFree Studio AI Project Workspace', description: 'Meet the XFree App: XFree Studio brings Gemini project briefs, editable local starters, privacy-aware AI modes, and explainable agent trust concepts into your browser.', markup: homepageMarkup, schema: schemaFor(site, 'XFree App — XFree Studio AI Project Workspace', 'A browser-based workspace for Gemini project briefs, editable local starters, privacy-aware AI modes, and explainable agent trust concepts.') }];
+  const pages = [{ path: '/', title: 'XFree App — XFree Studio AI Project Workspace', description: 'Meet the XFree App: XFree Studio brings Gemini project briefs, editable local starters, privacy-aware AI modes, and explainable agent trust concepts into your browser.', markup: homepageMarkup, schema: schemaFor(canonicalUrl('/'), 'XFree App — XFree Studio AI Project Workspace', 'A browser-based workspace for Gemini project briefs, editable local starters, privacy-aware AI modes, and explainable agent trust concepts.') }];
 
   for (const page of SEO_PAGES) {
     const markup = renderToString(React.createElement(SeoPageView, { page }));
@@ -51,11 +54,11 @@ try {
       { name: 'Home', url: site },
       ...page.path.split('/').filter(Boolean).map((segment, index, parts) => ({ name: index === parts.length - 1 ? page.eyebrow.split(' · ').at(-1) : segment.replace(/-/g, ' '), url: `${site}/${parts.slice(0, index + 1).join('/')}` })),
     ];
-    pages.push({ path: page.path, title: page.title, description: page.description, markup, schema: schemaFor(`${site}${page.path}`, page.title, page.description, crumbs) });
+    pages.push({ path: page.path, title: page.title, description: page.description, markup, schema: schemaFor(canonicalUrl(page.path), page.title, page.description, crumbs) });
   }
 
   const studioMarkup = '<main class="studio-static-intro"><p>XFREESTUDIO / GEMINI WORKSPACE</p><h1>XFree Studio: Gemini project briefs and editable starters</h1><p>Plan a project with Gemini through Firebase AI Logic, choose local, hybrid, or cloud inference, then inspect and edit a local template project.</p><a href="/features/xfree-studio">How XFree Studio works</a></main>';
-  pages.push({ path: '/studio', title: 'XFree Studio — Gemini Project Briefs and Local Starters', description: 'Open XFree Studio to plan with Gemini, choose an AI inference mode, and edit a local project starter.', markup: studioMarkup, schema: schemaFor(`${site}/studio`, 'XFree Studio — Gemini Project Briefs and Local Starters', 'Plan with Gemini and work with a local project starter.') });
+  if (!unified) pages.push({ path: '/studio', title: 'XFree Studio — Gemini Project Briefs and Local Starters', description: 'Open XFree Studio to plan with Gemini, choose an AI inference mode, and edit a local project starter.', markup: studioMarkup, schema: schemaFor(unified ? canonicalUrl('/') : `${site}/studio`, 'XFree Studio — Gemini Project Briefs and Local Starters', 'Plan with Gemini and work with a local project starter.') });
 
   for (const page of pages) {
     const relativePath = page.path === '/' ? 'index.html' : path.join(page.path.slice(1), 'index.html');

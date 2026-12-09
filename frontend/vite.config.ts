@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  base: process.env.XFREE_WEB_SUBPATH === '1' ? '/studio/' : '/',
   plugins: [react()],
   server: {
     proxy: {

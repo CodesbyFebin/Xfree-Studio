@@ -9,7 +9,7 @@ const dist = path.join(root, 'dist');
 const unified = process.env.XFREE_WEB_SUBPATH === '1';
 const site = unified ? 'https://xfree.in/studio' : 'https://xfree-studio.web.app';
 const canonicalUrl = p => unified ? `${site}/${p.replace(/^\/+|\/+$/g, '')}${p === '/' ? '' : '/'}` : `${site}${p}`;
-const vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom', logLevel: 'error' });
 try {
   const [{ SEO_PAGES, SeoPageView }, { Landing }] = await Promise.all([
     vite.ssrLoadModule('/src/seoPages.tsx'),
@@ -42,6 +42,7 @@ try {
     return baseHtml
       .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
       .replace(/<meta name="description"[^>]*\/?\s*>/, '')
+      .replace(/<meta name="robots"[^>]*>/gi, (tag) => unified ? '' : tag)
       .replace('</head>', `  ${tags}\n</head>`)
       .replace('<div id="root"></div>', `<div id="root">${markup}</div>`);
   };

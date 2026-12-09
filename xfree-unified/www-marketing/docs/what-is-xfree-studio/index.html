@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What is XFree Studio? A two-minute overview</title>
+<meta name="description" content="A two-minute introduction to XFree Studio: choose local or consented cloud AI, create a build brief, edit a starter and export your project.">
+<link rel="canonical" href="https://xfree.in/docs/what-is-xfree-studio/">
+<meta property="og:type" content="article"><meta property="og:title" content="What is XFree Studio? A two-minute overview">
+<meta property="og:description" content="A two-minute introduction to XFree Studio: choose local or consented cloud AI, create a build brief, edit a starter and export your project."><meta property="og:url" content="https://xfree.in/docs/what-is-xfree-studio/">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://xfree.in/#organization","name":"XFree Studio","url":"https://xfree.in/"},{"@type":"WebSite","@id":"https://xfree.in/#website","name":"XFree Studio","url":"https://xfree.in/","publisher":{"@id":"https://xfree.in/#organization"}},{"@type":"TechArticle","@id":"https://xfree.in/docs/what-is-xfree-studio/#article","headline":"What is XFree Studio? A two-minute overview","description":"A two-minute introduction to XFree Studio: choose local or consented cloud AI, create a build brief, edit a starter and export your project.","url":"https://xfree.in/docs/what-is-xfree-studio/","mainEntityOfPage":"https://xfree.in/docs/what-is-xfree-studio/","inLanguage":"en","isPartOf":{"@id":"https://xfree.in/#website"},"publisher":{"@id":"https://xfree.in/#organization"}},{"@type":"BreadcrumbList","@id":"https://xfree.in/docs/what-is-xfree-studio/#breadcrumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://xfree.in/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://xfree.in/docs/"},{"@type":"ListItem","position":3,"name":"What is XFree Studio?","item":"https://xfree.in/docs/what-is-xfree-studio/"}]}]}</script>
+<link rel="stylesheet" href="/assets/site.css">
+</head><body>
+<header><div class="logo">X <span>XFree</span> <small>SIMPLE • OPEN • FREE</small></div><nav class="nav"><a href="/">Home</a><a href="/docs/">Docs</a><a href="/graph/">Knowledge Graph</a><a href="/glossary/">Glossary</a><a href="/blog/">Blog</a></nav><a class="btn" href="/studio">Open Studio</a></header>
+<main class="wrap"><div class="bread"><a href="/">Home</a> › <a href="/docs/">Docs</a> › What is XFree Studio?</div>
+<section class="hero"><picture><source srcset="/xfree_x_240.webp" type="image/webp"><img src="/xfree_x_240.png" alt="XFree Studio metallic X" width="120" height="120"></picture><p style="color:#00FF6A;letter-spacing:3px">ROOT ACCESS FOR EVERYONE</p><h1>What is XFree Studio?</h1><p>A two-minute overview: your first project, local inference, cloud consent and export.</p><p><a class="btn" href="/studio">Launch XFree Studio</a></p></section>
+<section><h2>What you get in the first minute</h2>
+<p>XFree Studio is a browser workspace for turning a software idea into a manageable first release. Describe the problem you want to solve, and X, the assistant, can help outline the audience, the smallest useful feature set, a build sequence, and risks to investigate before writing code. The AI response is a brief, not a deployed application.</p>
+<p>Separate from the AI brief, the Projects area can create a small starter from deterministic local templates. You can inspect and edit its files, preview the starter in a sandbox, and export it as project data. Some actions need a network connection or Firebase configuration, while local editing works after the application has loaded.</p>
+</section>
+<section><h2>Browser requirements</h2>
+<p>The workspace can be opened in a modern browser. Device AI is more specific: the Firebase AI Logic hybrid web route requires desktop Chrome 139 or newer, Firebase JavaScript SDK 12.5.0 or newer, and the appropriate on-device Prompt API flag. Model availability also depends on device resources, browser settings, and whether the model has downloaded successfully.</p>
+<p>Open chrome://flags/#prompt-api-for-gemini-nano-multimodal-input in desktop Chrome to check the documented flag, and follow the current Firebase setup guidance. A supported browser version alone does not prove local inference is available. The app must confirm model readiness and report the inference source after a successful response.</p>
+<p>This requirement applies to the Firebase AI Logic on-device web path, not to every browser-based AI engine. WebLLM has its own WebGPU and model compatibility requirements. Do not assume Chrome for Android, iOS WebView, or Capacitor shells provide the same Gemini Nano capability as desktop Chrome.</p>
+</section>
+<section><h2>Launching your first project</h2>
+<p>Open XFree Studio, select Projects, and describe a small application: for example, a task board with an add-task button and a clear completion state. Begin with one user problem. Choose the local template builder if you need a starter without sending the idea to a cloud model. The template output is deliberately small and editable.</p>
+<p>Review the generated index.html, style.css, and app.js before treating the result as production code. Use the built-in preview to examine the visual behavior. The preview is sandboxed, but reviewing generated or edited code remains important. If you need a different layout, change the files and preview again.</p>
+</section>
+<section><h2>Choosing an inference mode</h2>
+<p>On-device mode attempts local inference and must fail closed if its local model is unavailable. It must not silently substitute a cloud request. Hybrid mode prefers on-device inference; cloud fallback is eligible only when the current prompt has explicit consent and the privacy policy permits it. Cloud-only mode requires that same explicit authorization before transmission.</p>
+<p>Consent is specific to the current prompt, not a permanent setting. Sensitive-pattern inputs remain local-only even when cloud consent is selected. Look for the returned source badge after successful inference: it describes what Firebase AI Logic reported, such as on_device or in_cloud. The selected mode, a loading animation, or an assumed fallback are not proof that a local model answered.</p>
+<p>Before enabling cloud processing, avoid including passwords, private keys, confidential documents, or personal information you would not want transmitted to the provider. Cloud requests are subject to provider connectivity, quotas, and policies.</p>
+</section>
+<section><h2>Exporting your first project</h2>
+<p>Once the starter looks useful, inspect each file and choose the project export action. The application supports exporting local project data as JSON. Keep a copy outside the browser if you need long-term retention: clearing browser storage can erase local projects and inference history. Optional authenticated Firestore synchronization is separate from the local workflow.</p>
+<p>Export is a project handoff, not automatic deployment. To publish a real website, review the code, add tests and deployment configuration, and use an appropriate hosting pipeline. XFree Studio does not claim to autonomously run, approve, or deploy the generated project.</p>
+</section>
+<section><h2>Troubleshooting</h2>
+<div style="overflow-x:auto"><table><thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">What to do</th></tr></thead><tbody>
+<tr><td>On-device mode says unavailable</td><td>The local model, browser or device is unsupported or not ready.</td><td>Check desktop Chrome 139+, the required flag, available storage and model setup; do not switch to cloud without consent.</td></tr>
+<tr><td>Cloud request is blocked</td><td>Consent is absent or the policy classifies input as local-only.</td><td>Review the current prompt, select the appropriate mode and explicitly approve only permitted cloud content.</td></tr>
+<tr><td>AI initialization fails</td><td>Firebase web configuration or App Check is unavailable.</td><td>Review the Firebase setup documentation and check the app diagnostics.</td></tr>
+<tr><td>Local editing works but AI does not</td><td>The workspace was loaded before connectivity dropped, but AI or configuration may need network/model availability.</td><td>Continue editing locally; restore connectivity or prepare an available local model.</td></tr>
+<tr><td>Exported project is not hosted</td><td>The export is data, not a production deployment.</td><td>Review the project files and deploy using a separate, tested release workflow.</td></tr>
+</tbody></table></div>
+</section>
+<section><h2>Next steps</h2>
+<p>Read the detailed guides for <a href="/docs/inference-modes/">inference modes</a>, <a href="/docs/cloud-consent/">cloud consent</a>, <a href="/docs/limits/">supported limits</a>, and the <a href="/glossary/">glossary</a>. For model configuration, check the <a href="/docs/browser-support/">browser support</a> guide and the official Firebase AI Logic hybrid web documentation.</p>
+</section>
+<p><small>Browser and on-device requirements are subject to changes in Firebase and Chrome. See <a href="https://firebase.google.com/docs/ai-logic/hybrid/web/get-started">the official Firebase hybrid web guide</a> for current details.</small></p>
+</main><footer><div class="wrap">XFree Studio · <a href="/docs/">Docs</a> · <a href="/studio">Open Studio</a> · Local first, cloud by consent.</div></footer></body></html>

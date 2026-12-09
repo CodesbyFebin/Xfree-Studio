@@ -1,0 +1,105 @@
+{
+  "firestore": {
+    "rules": "firebase/firestore.rules",
+    "indexes": "firebase/firestore.indexes.json"
+  },
+  "hosting": {
+    "target": "site",
+    "public": "www-marketing/dist",
+    "ignore": [
+      "firebase.json",
+      "**/node_modules/**",
+      "**/.git/**"
+    ],
+    "cleanUrls": false,
+    "trailingSlash": true,
+    "redirects": [
+      {
+        "source": "/how-it-works",
+        "destination": "/docs/inference-modes/",
+        "type": 301
+      },
+      {
+        "source": "/pillars",
+        "destination": "/docs/",
+        "type": 301
+      },
+      {
+        "source": "/guides",
+        "destination": "/docs/how-to/",
+        "type": 301
+      },
+      {
+        "source": "/updates",
+        "destination": "/blog/",
+        "type": 301
+      },
+      {
+        "source": "/contribute",
+        "destination": "https://github.com/CodesbyFebin/Xfree-Studio",
+        "type": 301
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/studio{,/**}",
+        "destination": "/studio/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/studio{,/**}",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          }
+        ]
+      },
+      {
+        "source": "/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public,max-age=31536000,immutable"
+          }
+        ]
+      },
+      {
+        "source": "/studio/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public,max-age=31536000,immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(png|webp|svg|jpg|jpeg|ico)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public,max-age=604800"
+          }
+        ]
+      },
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "SAMEORIGIN"
+          }
+        ]
+      }
+    ]
+  }
+}

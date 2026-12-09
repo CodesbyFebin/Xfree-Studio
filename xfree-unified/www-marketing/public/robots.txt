@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://xfree.in/sitemap.xml

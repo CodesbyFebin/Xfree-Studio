@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - 'frontend/src/onnxModels.ts'
+      - 'frontend/src/onnxEngine.ts'
+      - 'frontend/e2e/onnx-benchmark.mjs'
       - '.github/workflows/onnx-models.yml'
 
 jobs:

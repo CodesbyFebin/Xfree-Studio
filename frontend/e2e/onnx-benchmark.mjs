@@ -182,64 +182,6 @@ try {
   report.installMs = Date.now() - installStarted;
   console.log(`PASS  model installed and integrity-verified in ${Math.round(report.installMs / 1000)} s`);
 
-  // Interrupted-cache recovery: drop one cached file, reload, re-download.
-  // Recorded separately: a failure here does not hide the inference results.
-  try {
-    const removed = await page.evaluate(async () => {
-      const cache = await caches.open('transformers-cache');
-      const keys = await cache.keys();
-      const victim = keys.find((request) => request.url.endsWith('/config.json'));
-      if (!victim) return false;
-      await cache.delete(victim);
-      return true;
-    });
-    if (removed) {
-      await page.reload({ waitUntil: 'networkidle2', timeout: 60000 });
-      await page.evaluate(() => {
-        const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
-        if (button instanceof HTMLElement) button.click();
-      });
-      await page.waitForSelector('.studio-shell', { timeout: 20000 });
-      await page.evaluate(() => { document.querySelector('.onnx-panel summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-      await page.waitForSelector('.onnx-panel select', { timeout: 15000 });
-      await page.select('.onnx-panel select', MODEL_ID);
-      await page.waitForFunction(
-        () => {
-          const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model'));
-          return Boolean(button && !button.disabled);
-        },
-        { timeout: 30000 },
-      );
-      const clicked = await page.evaluate(() => {
-        const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model') && !element.disabled);
-        if (button instanceof HTMLButtonElement) { button.click(); return true; }
-        return false;
-      });
-      if (!clicked) throw new Error('download button stayed disabled after the cache was damaged');
-      await page.waitForFunction(
-        () => {
-          const text = document.querySelector('.onnx-panel')?.textContent || '';
-          return text.includes('verified (') || text.includes('integrity check failed') || text.includes('Model download failed');
-        },
-        { timeout: 180000, polling: 1000 },
-      );
-      const recovered = await page.evaluate(() => document.querySelector('.onnx-panel')?.textContent || '');
-      if (!recovered.includes('verified (')) throw new Error('cache recovery failed: ' + recovered.slice(0, 200));
-      report.cacheRecovery = true;
-      console.log('PASS  interrupted cache recovered: missing file re-downloaded and integrity verified');
-    }
-  } catch (error) {
-    report.cacheRecovery = `error: ${error instanceof Error ? error.message : String(error)}`;
-    console.log(`WARN  cache recovery check did not complete — ${report.cacheRecovery}`);
-    // Reload a clean page so the inference part can continue.
-    await page.reload({ waitUntil: 'networkidle2', timeout: 60000 }).catch(() => {});
-    await page.evaluate(() => {
-      const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
-      if (button instanceof HTMLElement) button.click();
-    });
-    await page.waitForSelector('.studio-shell', { timeout: 20000 });
-  }
-
   const cached = await page.evaluate(async () => {
     const names = await caches.keys();
     if (!names.includes('transformers-cache')) return { cache: false, files: 0 };

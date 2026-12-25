@@ -5,6 +5,8 @@ Notable user-facing changes are recorded here. The repository uses the existing 
 ## Unreleased
 
 ### Added
+- RC4 production verification: browser E2E now also covers signed-receipt verification/tampering and the encrypted vault; axe-core accessibility audit (`npm run test:a11y`), performance measurement (`npm run test:perf`), Playwright cross-browser checks in CI (Chromium, Firefox, WebKit), and a release workflow that builds a CycloneDX SBOM, dist zip, SHA256SUMS and provenance attestation on a `v*` tag. See [docs/RC4-VERIFICATION.md](docs/RC4-VERIFICATION.md).
+- Rust API hardening: token rotation (`XFREE_API_TOKEN_PREVIOUS`), a per-token rate limit (120 requests/min, 429 + Retry-After) and an audit log line per request (token hash, method, path, status).
 - RC2.1: the Rust backend API now requires `XFREE_API_TOKEN` (≥ 24 characters) at startup and `Authorization: Bearer` on every `/v1` route and `/experimental/mcp`; authenticated requests are policy-evaluated (read-only allowed, mutating needs approval, privileged denied). New Studio "Rust backend (optional)" panel and typed client (`frontend/src/backend.ts`). See [docs/BACKEND.md](docs/BACKEND.md).
 - RC2.2: multi-engine local inference — On-device mode uses the browser's built-in Chrome Prompt API (`LanguageModel`) directly when available, otherwise the Firebase AI Logic on-device path; a status line shows what the browser exposes. See `frontend/src/localEngine.ts`.
 - RC3.1: dependency modernization — firebase 13.4 with @firebase/rules-unit-testing 6, Capacitor 9 family, lucide-react 1.87, @types/react 19.3.3, actions/checkout@v7, actions/setup-node@v7. See [docs/DEPENDENCY-REVIEW.md](docs/DEPENDENCY-REVIEW.md).

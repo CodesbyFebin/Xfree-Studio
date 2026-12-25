@@ -128,7 +128,9 @@ async fn create_task(
         Decision::RequireApproval => {
             return Err((
                 StatusCode::FORBIDDEN,
-                Json(json!({"error":"approval_required","message":"This tool needs explicit human approval and is not enabled on this endpoint."})),
+                Json(
+                    json!({"error":"approval_required","message":"This tool needs explicit human approval and is not enabled on this endpoint."}),
+                ),
             ));
         }
         Decision::Deny => {

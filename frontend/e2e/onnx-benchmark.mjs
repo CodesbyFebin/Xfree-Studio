@@ -29,13 +29,21 @@ const server = http.createServer((req, res) => {
   let file = path.join(dist, decodeURIComponent(url.pathname));
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file)) file = path.join(dist, 'index.html');
-  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+  // COOP/COEP make SharedArrayBuffer available so ONNX Runtime can use
+  // multiple WASM threads; without them it runs single-threaded.
+  res.writeHead(200, {
+    'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'credentialless',
+  });
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const browser = await puppeteer.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+// WASM inference blocks the page's main thread for minutes on a CPU-only
+// runner; raise the CDP protocol timeout so evaluations do not fail at 180 s.
+const browser = await puppeteer.launch({ executablePath, headless: true, protocolTimeout: 1200000, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const report = { startedAt: new Date().toISOString(), base, results: [], ok: false };
 const diagnostics = { console: [], pageErrors: [], failedRequests: [], crashed: false };
 let failures = 0;

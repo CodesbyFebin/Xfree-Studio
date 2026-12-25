@@ -213,7 +213,7 @@ export async function generateOnnxBrief(options: OnnxBriefOptions): Promise<Onnx
   const generator = await getGenerator(modelId, device, options.onProgress);
   const prompt = `You are X, a practical product and software studio partner. Turn the idea into a short project brief with the headings Outcome, MVP, Build sequence, Risks. Be specific and concise.${options.instruction ? `\n\n${options.instruction}` : ''}\n\nIdea:\n${options.idea.trim().slice(0, 1500)}`;
   const output = await generator([{ role: 'user', content: prompt }], {
-    max_new_tokens: 220,
+    max_new_tokens: 160,
     do_sample: false,
     return_full_text: false,
   });

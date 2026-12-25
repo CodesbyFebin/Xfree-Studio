@@ -1,0 +1,51 @@
+name: ONNX model qualification
+
+# Runs the real ONNX benchmark for every registry model on a PR that changes
+# the model registry. Each model is downloaded and integrity-checked through
+# the app, then asked the Malayalam and English held-out prompts in headless
+# Chrome (WASM CPU backend on the runner). This is evaluation evidence, not a
+# quality guarantee.
+on:
+  pull_request:
+    paths:
+      - 'frontend/src/onnxModels.ts'
+      - '.github/workflows/onnx-models.yml'
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - model: onnx-community/Qwen3-1.7B-ONNX
+            prompts: ml
+            label: qwen3-1.7b
+          - model: onnx-community/Qwen3-0.6B-ONNX
+            prompts: ml,en
+            label: qwen3-0.6b
+          - model: onnx-community/Qwen2.5-0.5B-Instruct
+            prompts: en,ml
+            label: qwen2.5-0.5b
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run test:onnx-benchmark
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          ONNX_MODEL: ${{ matrix.model }}
+          ONNX_PROMPTS: ${{ matrix.prompts }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: onnx-qualification-${{ matrix.label }}
+          path: frontend/e2e/onnx-benchmark.json
+          if-no-files-found: warn

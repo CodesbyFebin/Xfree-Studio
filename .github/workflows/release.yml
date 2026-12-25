@@ -3,6 +3,12 @@ on:
   push:
     tags:
       - "v*"
+  # Verification mode: run the artifact pipeline (build, SBOM, checksums,
+  # attestation, upload) without creating a release. Runs on PRs that change
+  # this workflow.
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -37,7 +43,6 @@ jobs:
           (cd dist && zip -qr ../../release/xfree-studio-dist.zip .)
           (cd ../release && sha256sum sbom.cdx.json xfree-studio-dist.zip > SHA256SUMS.txt)
       - name: Attest build provenance
-        if: github.event_name == 'push' || inputs.dry_run != 'true'
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |

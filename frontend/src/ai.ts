@@ -18,7 +18,7 @@ export type AutomaticFallbackEvent = { label: 'Automatic Fallback'; reason: stri
 export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace; automaticFallback?: AutomaticFallbackEvent };
 import { assertCloudConsent, route, type RoutingTrace, type PrivacyLabel } from './privacy';
 import { routeLanguage, type LanguageRouting } from './language';
-import { firebaseOnDeviceStatus, generateLocalBrief, pickLocalEngine, probeChromePromptApi, probeOnnxEngines, type LocalEngineStatus } from './localEngine';
+import { firebaseOnDeviceStatus, generateLocalBrief, installedOnnxModel, pickLocalEngine, probeChromePromptApi, probeOnnxEngines, type LocalEngineStatus } from './localEngine';
 import { generateOnnxBrief } from './onnxEngine';
 
 export const currentCloudModel = () => configuredCloudModel();
@@ -264,10 +264,13 @@ export async function probeLocalEngines(): Promise<LocalEngineStatus[]> {
  * Logic on-device path. No cloud request can happen here — the trace is
  * forced to LOCAL_ONLY regardless of the caller's label.
  */
+export type OnDeviceStreamOptions = { onToken?: (chunk: string) => void; signal?: AbortSignal };
+
 export async function generateBuildBriefOnDevice(
   idea: string,
   onModelProgress?: (progress: number) => void,
   label: PrivacyLabel = 'LOCAL_ONLY',
+  stream: OnDeviceStreamOptions = {},
 ): Promise<BuildBrief> {
   const trace = route(idea, label, 'On-device');
   const language = routeLanguage(idea);
@@ -288,15 +291,26 @@ export async function generateBuildBriefOnDevice(
   }
   if (engine === 'onnx-webgpu' || engine === 'onnx-wasm') {
     // ONNX model installed in this browser: run it locally, never the cloud.
+    const modelId = await installedOnnxModel();
+    if (!modelId) throw new Error('No ONNX model is installed.');
     const local = await generateOnnxBrief({
       idea,
       instruction: language.instruction,
+      modelId,
       device: engine === 'onnx-webgpu' ? 'webgpu' : 'wasm',
+      onToken: stream.onToken,
+      signal: stream.signal,
     });
     return {
       text: local.text,
       source: 'on_device',
-      trace: { ...trace, language: language.tag, source: 'on_device', latencyMs: local.latencyMs },
+      trace: {
+        ...trace,
+        language: language.tag,
+        source: 'on_device',
+        latencyMs: local.latencyMs,
+        metrics: { firstTokenMs: local.firstTokenMs, tokens: local.tokens, device: local.device },
+      },
     };
   }
   return generateBuildBrief(idea, 'On-device', onModelProgress, label);

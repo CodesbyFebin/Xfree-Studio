@@ -10,7 +10,7 @@
 // on-device path is used instead. Whether a device really runs the model is
 // verified only by a successful `prompt()` call.
 
-import { DEFAULT_ONNX_MODEL, modelInstalled, onnxCapability, resolveOnnxDevice } from './onnxEngine';
+import { ONNX_MODELS, modelInstalled, onnxCapability, preferredInstalledModel, resolveOnnxDevice } from './onnxEngine';
 
 export type LocalEngineId = 'chrome-prompt-api' | 'onnx-webgpu' | 'onnx-wasm' | 'firebase-on-device';
 export type LocalEngineState = 'available' | 'downloadable' | 'downloading' | 'unavailable' | 'unknown';
@@ -72,7 +72,16 @@ export function firebaseOnDeviceStatus(): LocalEngineStatus {
  * explicitly downloaded file: `downloadable` means the browser could run it
  * but the model is not cached yet, so it is never selected automatically.
  */
-export async function probeOnnxEngines(modelId: string = DEFAULT_ONNX_MODEL): Promise<LocalEngineStatus[]> {
+/** The best installed ONNX model id, or null when none is cached. */
+export async function installedOnnxModel(): Promise<string | null> {
+  const installed: string[] = [];
+  for (const model of ONNX_MODELS) {
+    if (await modelInstalled(model.id)) installed.push(model.id);
+  }
+  return preferredInstalledModel(installed)?.id ?? null;
+}
+
+export async function probeOnnxEngines(): Promise<LocalEngineStatus[]> {
   const capability = onnxCapability();
   if (!capability.wasm) {
     return [
@@ -80,7 +89,7 @@ export async function probeOnnxEngines(modelId: string = DEFAULT_ONNX_MODEL): Pr
       { id: 'onnx-wasm', state: 'unavailable', detail: 'WebAssembly is not available in this browser.' },
     ];
   }
-  const installed = await modelInstalled(modelId);
+  const installed = (await installedOnnxModel()) !== null;
   const detail = installed ? 'Model is cached on this device.' : 'Model is not downloaded yet; it needs explicit approval to download.';
   const resolved = await resolveOnnxDevice();
   return [

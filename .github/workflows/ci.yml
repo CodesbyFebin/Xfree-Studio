@@ -2,6 +2,16 @@ name: Verify
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      onnx_model:
+        description: 'ONNX model id for the benchmark job'
+        required: false
+        default: 'onnx-community/Qwen2.5-0.5B-Instruct'
+      onnx_prompts:
+        description: 'Comma-separated prompt set: en,ml,offline'
+        required: false
+        default: 'en,ml,offline'
 
 jobs:
   rust:
@@ -162,9 +172,11 @@ jobs:
       - run: npm run test:onnx-benchmark
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          ONNX_MODEL: ${{ inputs.onnx_model || 'onnx-community/Qwen2.5-0.5B-Instruct' }}
+          ONNX_PROMPTS: ${{ inputs.onnx_prompts || 'en,ml,offline' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: onnx-benchmark
+          name: onnx-benchmark-${{ inputs.onnx_model || 'baseline' }}
           path: frontend/e2e/onnx-benchmark.json
           if-no-files-found: warn

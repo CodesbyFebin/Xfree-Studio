@@ -9,6 +9,8 @@ export type RoutingTrace = {
   sensitivity?: SensitiveCategory[];
   /** Detected prompt language (BCP-47 tag) used for inference routing. */
   language?: string;
+  /** Local-engine metrics recorded with the trace (ONNX path). */
+  metrics?: { firstTokenMs?: number | null; tokens?: number; device?: string };
   source?: string;
   latencyMs?: number;
 };

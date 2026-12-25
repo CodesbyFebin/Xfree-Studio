@@ -1,13 +1,17 @@
 // Real ONNX local inference benchmark in headless Chrome (Transformers.js +
-// ONNX Runtime Web, WASM CPU backend on a runner without a GPU).
+// ONNX Runtime Web).
 //
-// Run: npm run build && npm run test:onnx-benchmark
+// Run: npm run build && ONNX_MODEL=<hf id> npm run test:onnx-benchmark
 //
-// It downloads the model through the app's own "Download model" button, then
-// uses the app's On-device mode (the inference router picks the installed ONNX
-// model) for three held-out prompts: one English, one Malayalam, and one more
-// English prompt with the browser set offline to prove the cached model runs
-// without a network. Results are written to e2e/onnx-benchmark.json.
+// Flow: open the Studio, pick the model in the Local ONNX models panel,
+// download it through the app's own button, verify the cached files against
+// the pinned SHA-256 hashes, then use On-device mode (the router picks the
+// installed ONNX model) for held-out prompts: English, Malayalam, and an
+// English prompt with the browser set offline. While each prompt runs the
+// script samples the DOM for streamed text, and it records every network
+// request so that no request can reach a cloud AI host.
+//
+// Results go to e2e/onnx-benchmark.json.
 
 import fs from 'node:fs';
 import http from 'node:http';
@@ -19,6 +23,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 if (!fs.existsSync(path.join(dist, 'index.html'))) { console.error('dist/ is missing. Run "npm run build" first.'); process.exit(1); }
 
+const MODEL_ID = process.env.ONNX_MODEL || 'onnx-community/Qwen2.5-0.5B-Instruct';
+const PROMPTS = (process.env.ONNX_PROMPTS || 'en,ml,offline').split(',').map((item) => item.trim()).filter(Boolean);
+
 const CHROME_CANDIDATES = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/local/bin/chromium'].filter(Boolean);
 const executablePath = CHROME_CANDIDATES.find((candidate) => fs.existsSync(candidate));
 if (!executablePath) { console.error('No Chrome/Chromium binary found. Set CHROME_PATH.'); process.exit(1); }
@@ -29,8 +36,8 @@ const server = http.createServer((req, res) => {
   let file = path.join(dist, decodeURIComponent(url.pathname));
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file)) file = path.join(dist, 'index.html');
-  // COOP/COEP make SharedArrayBuffer available so ONNX Runtime can use
-  // multiple WASM threads; without them it runs single-threaded.
+  // COOP/COEP make SharedArrayBuffer available so ONNX Runtime can use WASM
+  // threads; without them it runs single-threaded.
   res.writeHead(200, {
     'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
     'Cross-Origin-Opener-Policy': 'same-origin',
@@ -43,34 +50,56 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 // WASM inference blocks the page's main thread for minutes on a CPU-only
 // runner; raise the CDP protocol timeout so evaluations do not fail at 180 s.
-const browser = await puppeteer.launch({ executablePath, headless: true, protocolTimeout: 1200000, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-const report = { startedAt: new Date().toISOString(), base, results: [], ok: false };
+const browser = await puppeteer.launch({ executablePath, headless: true, protocolTimeout: 1800000, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const report = { startedAt: new Date().toISOString(), base, model: MODEL_ID, prompts: PROMPTS, results: [], ok: false };
 const diagnostics = { console: [], pageErrors: [], failedRequests: [], crashed: false };
+const requestedUrls = [];
 let failures = 0;
 
-async function runPrompt(page, label, prompt, { timeout = 600000 } = {}) {
-  const before = await page.evaluate(() => document.querySelector('.studio-ai-response')?.textContent || '');
-  await page.evaluate((value) => {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const CLOUD_AI_HOSTS = /(googleapis\.com|firebasevertexai|generativelanguage|firebaseio\.com|cloudfunctions\.net)/i;
+
+async function setPrompt(page, value) {
+  await page.evaluate((text) => {
     const input = document.querySelector('#studio-ai-prompt');
     if (!(input instanceof HTMLTextAreaElement)) throw new Error('prompt input missing');
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-    setter.call(input, value);
+    setter.call(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
-  }, prompt);
+  }, value);
+}
+
+async function clickGenerate(page) {
   const clicked = await page.evaluate(() => {
-    const button = document.querySelector('.studio-ai-controls button');
-    if (button instanceof HTMLButtonElement && !button.disabled) { button.click(); return true; }
+    const button = [...document.querySelectorAll('.studio-ai-controls button')].find((element) => (element.textContent || '').includes('Generate project brief') && !element.disabled);
+    if (button instanceof HTMLButtonElement) { button.click(); return true; }
     return false;
   });
   if (!clicked) throw new Error('generate button was disabled');
-  await page.waitForFunction(
-    (previous) => {
-      const node = document.querySelector('.studio-ai-response');
-      return node && node.textContent !== previous && !document.querySelector('.studio-ai-controls button')?.textContent?.includes('Asking');
-    },
-    { timeout },
-    before,
-  );
+}
+
+async function runPrompt(page, label, prompt, { timeout = 900000 } = {}) {
+  await setPrompt(page, prompt);
+  const requestsBefore = requestedUrls.length;
+  const startedAt = Date.now();
+  await clickGenerate(page);
+  let samples = [];
+  let lastLength = -1;
+  let done = false;
+  while (!done && Date.now() - startedAt < timeout) {
+    await sleep(400);
+    const state = await page.evaluate(() => ({
+      text: document.querySelector('.studio-ai-response pre')?.textContent || '',
+      button: document.querySelector('.studio-ai-controls button')?.textContent || '',
+      error: document.querySelector('.studio-ai-error')?.textContent || '',
+    })).catch(() => null);
+    if (!state) continue;
+    if (state.error) throw new Error(`${label}: ${state.error}`);
+    if (state.text.length !== lastLength) { samples.push({ atMs: Date.now() - startedAt, chars: state.text.length }); lastLength = state.text.length; }
+    const busy = state.button.includes('Asking') || state.button.includes('Generating');
+    if (!busy && state.text.length > 0) done = true;
+  }
+  if (!done) throw new Error(`${label}: timed out after ${timeout} ms`);
   const result = await page.evaluate(() => {
     const response = document.querySelector('.studio-ai-response');
     const pre = response?.querySelector('pre')?.textContent || '';
@@ -78,23 +107,36 @@ async function runPrompt(page, label, prompt, { timeout = 600000 } = {}) {
     const trace = document.querySelector('.studio-ai-trace pre')?.textContent || '';
     let parsed = null;
     try { parsed = JSON.parse(trace); } catch { /* no trace text */ }
-    return { text: pre, meta, trace: parsed };
+    const memory = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1024 / 1024) : null;
+    return { text: pre, meta, trace: parsed, memoryMb: memory };
   });
+  const malayalamChars = (result.text.match(/[\u0D00-\u0D7F]/g) || []).length;
   const entry = {
     label,
     prompt,
-    meta: result.meta,
-    latencyMs: result.trace?.latencyMs ?? null,
     language: result.trace?.language ?? null,
     source: result.trace?.source ?? null,
+    device: result.trace?.metrics?.device ?? null,
+    latencyMs: result.trace?.latencyMs ?? null,
+    firstTokenMs: result.trace?.metrics?.firstTokenMs ?? null,
+    tokens: result.trace?.metrics?.tokens ?? null,
+    tokensPerSecond: result.trace?.metrics?.tokens && result.trace?.latencyMs ? Number((result.trace.metrics.tokens / (result.trace.latencyMs / 1000)).toFixed(2)) : null,
+    wallMs: Date.now() - startedAt,
     characters: result.text.length,
     words: result.text.trim().split(/\s+/).filter(Boolean).length,
-    sample: result.text.slice(0, 400),
+    malayalamCharacters: malayalamChars,
+    hasHeadings: /Outcome/i.test(result.text) && /MVP/i.test(result.text),
+    streamSamples: samples.length,
+    streamedIncrementally: samples.length > 1,
+    memoryMb: result.memoryMb,
+    cloudRequests: requestedUrls.slice(requestsBefore).filter((url) => CLOUD_AI_HOSTS.test(url)).length,
+    sample: result.text.slice(0, 600),
   };
   report.results.push(entry);
-  console.log(`PASS  ${label}: ${entry.latencyMs} ms · language=${entry.language} · source=${entry.source} · ${entry.words} words`);
-  if (entry.characters < 40) throw new Error(`${label}: response is too short (${entry.characters} chars)`);
+  console.log(`PASS  ${label}: ${entry.latencyMs} ms total, first token ${entry.firstTokenMs ?? '—'} ms, ${entry.tokens ?? '—'} tokens, ${entry.tokensPerSecond ?? '—'} tok/s, lang ${entry.language}, device ${entry.device}, malayalam chars ${entry.malayalamCharacters}, stream samples ${entry.streamSamples}`);
   if (entry.source !== 'on_device') throw new Error(`${label}: expected an on_device source, got ${entry.source}`);
+  if (entry.characters < 40) throw new Error(`${label}: response too short (${entry.characters} chars)`);
+  if (entry.cloudRequests > 0) throw new Error(`${label}: ${entry.cloudRequests} cloud AI request(s) during a local prompt`);
   return entry;
 }
 
@@ -104,7 +146,9 @@ try {
   page.on('console', (message) => { if (diagnostics.console.length < 60) diagnostics.console.push(`${message.type()}: ${message.text().slice(0, 300)}`); });
   page.on('pageerror', (error) => { if (diagnostics.pageErrors.length < 20) diagnostics.pageErrors.push(String(error).slice(0, 400)); });
   page.on('requestfailed', (request) => { if (diagnostics.failedRequests.length < 20) diagnostics.failedRequests.push(`${request.url().slice(0, 160)} ${request.failure()?.errorText || ''}`); });
+  page.on('request', (request) => { requestedUrls.push(request.url()); });
   page.on('error', (error) => { diagnostics.crashed = true; diagnostics.pageErrors.push(`CRASH: ${String(error).slice(0, 400)}`); });
+
   await page.goto(`${base}/studio`, { waitUntil: 'networkidle2', timeout: 60000 });
   await page.evaluate(() => {
     const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
@@ -112,10 +156,13 @@ try {
   });
   await page.waitForSelector('.studio-shell', { timeout: 20000 });
 
-  // Open the ONNX panel and download the model through the app's own button.
+  // Open the ONNX panel, choose the model, download through the app's button.
   await page.evaluate(() => { document.querySelector('.onnx-panel summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-  await page.waitForSelector('.onnx-panel button', { timeout: 15000 });
-  const downloadStarted = Date.now();
+  await page.waitForSelector('.onnx-panel select', { timeout: 15000 });
+  const chosen = await page.select('.onnx-panel select', MODEL_ID).catch(() => []);
+  if (!chosen || !chosen.includes(MODEL_ID)) throw new Error(`model ${MODEL_ID} is not in the registry select`);
+
+  const installStarted = Date.now();
   const clickedDownload = await page.evaluate(() => {
     const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model') && !element.disabled);
     if (button instanceof HTMLButtonElement) { button.click(); return true; }
@@ -125,16 +172,51 @@ try {
   await page.waitForFunction(
     () => {
       const text = document.querySelector('.onnx-panel')?.textContent || '';
-      return text.includes('Model installed') || text.includes('Model download failed');
+      return text.includes('verified (') || text.includes('integrity check failed') || text.includes('Model download failed');
     },
-    { timeout: 900000, polling: 2000 },
+    { timeout: 1200000, polling: 2000 },
   );
   const panelText = await page.evaluate(() => document.querySelector('.onnx-panel')?.textContent || '');
-  if (panelText.includes('Model download failed')) {
-    throw new Error((panelText.match(/Model download failed[^.]*/) || ['Model download failed'])[0].slice(0, 400));
+  if (panelText.includes('Model download failed')) throw new Error((panelText.match(/Model download failed[^.]*/) || ['download failed'])[0].slice(0, 400));
+  if (panelText.includes('integrity check failed')) throw new Error('cached model files do not match the pinned hashes');
+  report.installMs = Date.now() - installStarted;
+  console.log(`PASS  model installed and integrity-verified in ${Math.round(report.installMs / 1000)} s`);
+
+  // Interrupted-cache recovery: drop one cached file, reload, re-download.
+  const removed = await page.evaluate(async () => {
+    const cache = await caches.open('transformers-cache');
+    const keys = await cache.keys();
+    const victim = keys.find((request) => request.url.endsWith('/config.json'));
+    if (!victim) return false;
+    await cache.delete(victim);
+    return true;
+  });
+  if (removed) {
+    await page.reload({ waitUntil: 'networkidle2', timeout: 60000 });
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
+      if (button instanceof HTMLElement) button.click();
+    });
+    await page.waitForSelector('.studio-shell', { timeout: 20000 });
+    await page.evaluate(() => { document.querySelector('.onnx-panel summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    await page.waitForSelector('.onnx-panel select', { timeout: 15000 });
+    await page.select('.onnx-panel select', MODEL_ID);
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model') && !element.disabled);
+      if (button instanceof HTMLButtonElement) button.click();
+    });
+    await page.waitForFunction(
+      () => {
+        const text = document.querySelector('.onnx-panel')?.textContent || '';
+        return text.includes('verified (') || text.includes('integrity check failed') || text.includes('Model download failed');
+      },
+      { timeout: 600000, polling: 2000 },
+    );
+    const recovered = await page.evaluate(() => document.querySelector('.onnx-panel')?.textContent || '');
+    if (!recovered.includes('verified (')) throw new Error('cache recovery failed: ' + recovered.slice(0, 200));
+    report.cacheRecovery = true;
+    console.log('PASS  interrupted cache recovered: missing file re-downloaded and integrity verified');
   }
-  report.installMs = Date.now() - downloadStarted;
-  console.log(`PASS  model downloaded and installed in ${Math.round(report.installMs / 1000)} s`);
 
   const cached = await page.evaluate(async () => {
     const names = await caches.keys();
@@ -144,7 +226,6 @@ try {
   });
   report.cache = cached;
   if (!cached.cache || cached.files < 3) throw new Error('model files are not in the transformers-cache');
-  console.log(`PASS  model cached on the device (${cached.files} files in transformers-cache)`);
 
   // On-device mode: the router selects the installed ONNX model.
   await page.select('.studio-ai-controls select', 'On-device');
@@ -153,13 +234,16 @@ try {
     if (checkbox instanceof HTMLInputElement && checkbox.checked) checkbox.click();
   });
 
-  await runPrompt(page, 'english held-out prompt', 'Design a small recipe-sharing app for a family with offline notes.');
-  await runPrompt(page, 'malayalam held-out prompt', 'ഒരു ചെറിയ നോട്ട്സ് ആപ്പ് ഡിസൈൻ ചെയ്യുക — ടാഗുകളും ഓഫ്‌ലൈൻ തിരയലും വേണം.');
+  if (PROMPTS.includes('en')) await runPrompt(page, 'english held-out prompt', 'Design a small recipe-sharing app for a family with offline notes.');
+  if (PROMPTS.includes('ml')) await runPrompt(page, 'malayalam held-out prompt', 'ഒരു ചെറിയ നോട്ട്സ് ആപ്പ് ഡിസൈൻ ചെയ്യുക — ടാഗുകളും ഓഫ്‌ലൈൻ തിരയലും വേണം.');
+  if (PROMPTS.includes('offline')) {
+    await page.setOfflineMode(true);
+    await runPrompt(page, 'english prompt while offline (cached model)', 'Sketch a tiny habit tracker with streaks.');
+    await page.setOfflineMode(false);
+  }
 
-  await page.setOfflineMode(true);
-  await runPrompt(page, 'english prompt while offline (cached model)', 'Sketch a tiny habit tracker with streaks.');
-  await page.setOfflineMode(false);
-
+  const malayalam = report.results.find((entry) => entry.language === 'ml');
+  report.malayalamOutput = malayalam ? { characters: malayalam.malayalamCharacters, achieved: malayalam.malayalamCharacters > 50 } : null;
   report.ok = true;
 } catch (error) {
   failures += 1;
@@ -178,5 +262,5 @@ try {
   server.close();
 }
 
-console.log(`\nONNX benchmark: ${report.ok ? 'passed' : 'failed'} · ${report.results.length} prompts · report e2e/onnx-benchmark.json`);
+console.log(`\nONNX benchmark (${MODEL_ID}): ${report.ok ? 'passed' : 'failed'} · ${report.results.length} prompts · report e2e/onnx-benchmark.json`);
 process.exit(failures ? 1 : 0);

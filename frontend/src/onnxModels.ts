@@ -22,6 +22,10 @@ export type OnnxModelSpec = {
   license: string;
   licenseUrl: string;
   contextTokens: number;
+  /** Hardware the model needs before it is offered for download. */
+  requirements?: { requiresWebGpu?: boolean; minMemoryGb?: number };
+  /** True when the model's chat template accepts enable_thinking=false (Qwen3). */
+  thinkingToggle: boolean;
   files: OnnxModelFile[];
 };
 
@@ -37,6 +41,7 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
     "license": "Apache-2.0",
     "licenseUrl": "https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/blob/22942cb7d7ba4cc81bb4673549ca4d4614469b5e/README.md",
     "contextTokens": 32768,
+    "thinkingToggle": false,
     "files": [
       {
         "path": "onnx/model_q4.onnx",
@@ -76,6 +81,7 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
     "license": "Apache-2.0",
     "licenseUrl": "https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/blob/79346d370dfae34801d26993fda9ae2372900fd0/README.md",
     "contextTokens": 40960,
+    "thinkingToggle": true,
     "files": [
       {
         "path": "onnx/model_q4.onnx",
@@ -115,6 +121,11 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
     "license": "Apache-2.0",
     "licenseUrl": "https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/blob/3231b522c6e703b2f9b3cd8ea27426a1289a02f2/README.md",
     "contextTokens": 40960,
+    "thinkingToggle": true,
+    "requirements": {
+      "requiresWebGpu": true,
+      "minMemoryGb": 8
+    },
     "files": [
       {
         "path": "onnx/model_q4f16.onnx",
@@ -140,6 +151,76 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
         "path": "tokenizer_config.json",
         "size": 10369,
         "sha256": "7c5194eecfd95a4dcbd6b4b502af785d2541fd65a388d1cae7ad43693c67b802"
+      }
+    ]
+  },
+  {
+    "id": "onnx-community/Qwen3.5-0.8B-ONNX",
+    "revision": "8fe9dbe3fb39fe902e18df9be84b6a0ac77ae0f6",
+    "label": "Qwen3.5 0.8B (q4, sharded)",
+    "family": "Qwen3.5",
+    "role": "Malayalam candidate (sharded ONNX weights)",
+    "approxSizeMb": 637,
+    "dtype": "q4",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://huggingface.co/onnx-community/Qwen3.5-0.8B-ONNX/blob/8fe9dbe3fb39fe902e18df9be84b6a0ac77ae0f6/README.md",
+    "contextTokens": 32768,
+    "thinkingToggle": true,
+    "files": [
+      {
+        "path": "onnx/decoder_model_merged_q4.onnx",
+        "size": 876359,
+        "sha256": "cfb338c5112e11e2a123d6d03d8870cd800883ee333ec0a25289482b609a16f8"
+      },
+      {
+        "path": "onnx/decoder_model_merged_q4.onnx_data",
+        "size": 485425152,
+        "sha256": "fb38200610a2206aa4c10f4c5f41c08107e2b0b44968166943b3937a1eb11f84"
+      },
+      {
+        "path": "onnx/embed_tokens_q4.onnx",
+        "size": 857,
+        "sha256": "8773dcf4858f855bfce13def4356ca17e0bc516a477154496b6ffb6dd6d084dc"
+      },
+      {
+        "path": "onnx/embed_tokens_q4.onnx_data",
+        "size": 162897920,
+        "sha256": "9210b1d26eb14136d3522584d17da14cc5f4b82b6f5607e6d80d59424a8cbe99"
+      },
+      {
+        "path": "config.json",
+        "size": 2849,
+        "sha256": "36fed6a902ccd06ef19a452bd5a0750bd88fe347d06ab75ef515615bac5b296d"
+      },
+      {
+        "path": "generation_config.json",
+        "size": 248,
+        "sha256": "dc0cbe66543f310896469b7b1448af792f403293a1080baaf04d586c57b23e48"
+      },
+      {
+        "path": "tokenizer.json",
+        "size": 19226111,
+        "sha256": "89da80cc6689bef4d90cc1028249436975ffb0814618f1d93c65310e05801a9b"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "size": 10069,
+        "sha256": "5dcac2c1306b11d1e18ec4c024a174bded2ca3178ce87b0aa590711696407f3d"
+      },
+      {
+        "path": "chat_template.jinja",
+        "size": 7755,
+        "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+      },
+      {
+        "path": "processor_config.json",
+        "size": 1300,
+        "sha256": "14932921ca485d458a04dafd8069fbb0a4505622a48208d19ed247115801385b"
+      },
+      {
+        "path": "preprocessor_config.json",
+        "size": 336,
+        "sha256": "6a970fd06f30e6943b3e2c14d5d3b42d49b06cf99b99103d56689bef462d90f8"
       }
     ]
   }

@@ -1,25 +1,21 @@
-// ONNX local inference (Transformers.js + ONNX Runtime Web).
+// ONNX local inference client (Transformers.js + ONNX Runtime Web).
 //
-// This is the third local engine: a real downloadable model that runs in the
-// browser on WebGPU (when the browser exposes a working adapter) or on the
-// WASM CPU backend. It is loaded lazily — nothing from the runtime is part of
-// the initial bundle until a model is installed.
+// Inference runs in a dedicated Web Worker (onnxWorker.ts) so the Studio UI
+// stays responsive while a model generates. This module is the main-thread
+// client:
+//   - model files are listed in onnxModels.ts with a pinned Hugging Face
+//     revision and SHA-256 hashes; a model is downloaded only on an explicit
+//     installModel() call, and the install is transactional: the files are
+//     verified against the pinned hashes before the model is marked installed,
+//     and a failed or interrupted install is cleaned up;
+//   - the Cache API ("transformers-cache") holds the model files, so a second
+//     visit and offline use read from the cache; verifyModelIntegrity()
+//     re-hashes them and modelInstalled() checks that every pinned file exists;
+//   - generation streams tokens, can be cancelled through an AbortSignal, and
+//     reuses a warm pipeline in the worker per model and device;
+//   - reasoning blocks (<think>…) are removed from the returned text.
 //
-// Lifecycle:
-//   - models are listed in onnxModels.ts with a pinned Hugging Face revision
-//     and SHA-256 hashes for every file that is downloaded;
-//   - the model is NOT downloaded until the user clicks the explicit download
-//     button (installModel);
-//   - Transformers.js stores model files in the Cache API
-//     ("transformers-cache"), so a second visit and offline use read from the
-//     cache instead of the network; verifyModelIntegrity() re-hashes them;
-//   - the ONNX Runtime WASM files are served from /ort/ (copied from the npm
-//     package at build time) so no third-party CDN is contacted;
-//   - generation streams tokens (TextStreamer), can be cancelled through an
-//     AbortSignal, and reuses a warm pipeline per model and device.
-//
-// The model runs entirely in this browser tab. No prompt text leaves the
-// device on this path.
+// The model runs entirely in this browser. No prompt text leaves the device.
 
 import { ONNX_MODELS, DEFAULT_ONNX_MODEL, modelSpec, preferredInstalledModel, type OnnxModelSpec } from './onnxModels';
 
@@ -27,6 +23,7 @@ export { ONNX_MODELS, DEFAULT_ONNX_MODEL, modelSpec, preferredInstalledModel };
 export type { OnnxModelSpec };
 
 export const ONNX_CACHE_NAME = 'transformers-cache';
+const INSTALL_FLAG_PREFIX = 'xfree-onnx:install:';
 
 export type OnnxDevice = 'webgpu' | 'wasm';
 
@@ -74,69 +71,112 @@ export function maxNewTokensFor(device: OnnxDevice): number {
   return device === 'webgpu' ? 256 : 160;
 }
 
-type ProgressEvent = { status: 'initiate' | 'download' | 'progress' | 'done' | 'ready'; file?: string; name?: string; progress?: number; loaded?: number; total?: number };
+/** Prompt token budget handed to the worker's tokenizer-aware truncation. */
+export const CONTEXT_TOKEN_BUDGET = 3072;
 
-type TransformersModule = typeof import('@huggingface/transformers');
+export type ModelEligibility = { eligible: boolean; reason?: string };
 
-let runtimePromise: Promise<TransformersModule> | null = null;
+/**
+ * Hardware eligibility before a download: a model that needs WebGPU (or more
+ * memory than the device reports) is not offered for download on a device
+ * that cannot run it.
+ */
+export function modelEligibility(spec: OnnxModelSpec, device: OnnxDevice | null, memoryGb: number | null): ModelEligibility {
+  if (!device) return { eligible: false, reason: 'This browser cannot run local models (no WebAssembly).' };
+  if (spec.requirements?.requiresWebGpu && device !== 'webgpu') {
+    return { eligible: false, reason: `${spec.label} needs a working WebGPU adapter; this device only has the WASM CPU backend.` };
+  }
+  if (spec.requirements?.minMemoryGb && memoryGb !== null && memoryGb < spec.requirements.minMemoryGb) {
+    return { eligible: false, reason: `${spec.label} needs about ${spec.requirements.minMemoryGb} GB of memory; this device reports ${memoryGb} GB.` };
+  }
+  return { eligible: true };
+}
 
-async function loadRuntime(): Promise<TransformersModule> {
-  if (!runtimePromise) {
-    runtimePromise = import('@huggingface/transformers').then((module) => {
-      // Same-origin ONNX Runtime WASM (copied to dist/ort at build time);
-      // no CDN request, and the files are cached by the service worker.
-      module.env.allowLocalModels = false;
-      module.env.useBrowserCache = true;
-      const wasm = module.env.backends.onnx.wasm as { wasmPaths?: string } | undefined;
-      if (wasm) wasm.wasmPaths = '/ort/';
-      return module;
+/** Removes reasoning blocks from a model answer; returns '' when only reasoning remains. */
+export function stripReasoning(text: string): string {
+  const withoutBlocks = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  // An unterminated <think> means the answer never left the reasoning block.
+  if (/<think>/i.test(withoutBlocks)) return '';
+  return withoutBlocks.replace(/^\s+|\s+$/g, '');
+}
+
+// --- worker client -----------------------------------------------------------------
+
+type WorkerRequest =
+  | { id: number; type: 'install'; modelId: string; revision: string; dtype: string; device: OnnxDevice }
+  | { id: number; type: 'generate'; modelId: string; revision: string; dtype: string; device: OnnxDevice; prompt: string; instruction?: string; maxNewTokens: number; contextTokens: number }
+  | { id: number; type: 'abort'; targetId: number }
+  | { id: number; type: 'dispose'; modelId?: string }
+  | { id: number; type: 'ping' };
+
+type WorkerReply =
+  | { id: number; type: 'progress'; fraction: number; label: string }
+  | { id: number; type: 'token'; text: string; elapsedMs: number }
+  | { id: number; type: 'result'; [key: string]: unknown }
+  | { id: number; type: 'error'; message: string };
+
+type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never;
+type WorkerRequestInput = DistributiveOmit<WorkerRequest, 'id'>;
+
+type Pending = {
+  resolve: (value: Record<string, unknown>) => void;
+  reject: (error: Error) => void;
+  onProgress?: (fraction: number, label: string) => void;
+  onToken?: (text: string, elapsedMs: number) => void;
+};
+
+let worker: Worker | null = null;
+let nextRequestId = 1;
+const pending = new Map<number, Pending>();
+
+function getWorker(): Worker {
+  if (!worker) {
+    worker = new Worker(new URL('./onnxWorker.ts', import.meta.url), { type: 'module' });
+    worker.addEventListener('message', (event: MessageEvent<WorkerReply>) => {
+      const reply = event.data;
+      const entry = pending.get(reply.id);
+      if (!entry) return;
+      if (reply.type === 'progress') { entry.onProgress?.(reply.fraction, reply.label); return; }
+      if (reply.type === 'token') { entry.onToken?.(reply.text, reply.elapsedMs); return; }
+      pending.delete(reply.id);
+      if (reply.type === 'error') entry.reject(new Error(reply.message));
+      else entry.resolve(reply as unknown as Record<string, unknown>);
+    });
+    worker.addEventListener('error', (event) => {
+      const error = new Error(event.message || 'The inference worker failed.');
+      for (const entry of pending.values()) entry.reject(error);
+      pending.clear();
+      worker?.terminate();
+      worker = null;
     });
   }
-  return runtimePromise;
+  return worker;
 }
 
-type Generator = (messages: Array<{ role: string; content: string }>, options: Record<string, unknown>) => Promise<unknown> & { tokenizer?: unknown };
-
-const pipelineCache = new Map<string, Promise<Generator>>();
-
-function specFor(modelId: string): OnnxModelSpec {
-  const spec = modelSpec(modelId);
-  if (!spec) throw new Error(`Unknown local model "${modelId}".`);
-  return spec;
+function callWorker(message: WorkerRequestInput, handlers: Partial<Pending> = {}): Promise<Record<string, unknown>> {
+  const id = nextRequestId++;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, onProgress: handlers.onProgress, onToken: handlers.onToken });
+    getWorker().postMessage({ ...message, id } as WorkerRequest);
+  });
 }
 
-async function getGenerator(modelId: string, device: OnnxDevice, onProgress?: (fraction: number, label: string) => void) {
-  const spec = specFor(modelId);
-  const key = `${spec.id}|${spec.revision}|${device}`;
-  if (!pipelineCache.has(key)) {
-    pipelineCache.set(key, (async () => {
-      const { pipeline } = await loadRuntime();
-      return pipeline('text-generation', spec.id, {
-        dtype: spec.dtype,
-        device,
-        // Pinned revision: the files that are fetched are the ones whose
-        // hashes are listed in the registry.
-        revision: spec.revision,
-        progress_callback: (raw: unknown) => {
-          if (!onProgress) return;
-          const event = raw as ProgressEvent;
-          if (event.status === 'progress' && typeof event.progress === 'number') {
-            onProgress(Math.max(0, Math.min(1, event.progress / 100)), event.file || event.name || 'model');
-          } else if (event.status === 'ready') {
-            onProgress(1, 'ready');
-          }
-        },
-      });
-    })());
-  }
-  return pipelineCache.get(key) as Promise<Generator>;
+// --- installation transaction --------------------------------------------------------
+
+function setInstallFlag(modelId: string, value: 'in-progress' | 'complete' | null): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (value === null) localStorage.removeItem(`${INSTALL_FLAG_PREFIX}${modelId}`);
+    else localStorage.setItem(`${INSTALL_FLAG_PREFIX}${modelId}`, JSON.stringify({ state: value, at: Date.now() }));
+  } catch { /* storage unavailable */ }
 }
 
-/** Releases the warm pipeline for a model (all devices) to free memory. */
-export function disposeOnnxPipeline(modelId: string = DEFAULT_ONNX_MODEL): void {
-  for (const key of [...pipelineCache.keys()]) {
-    if (key.startsWith(`${modelId}|`)) pipelineCache.delete(key);
-  }
+function installFlag(modelId: string): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(`${INSTALL_FLAG_PREFIX}${modelId}`);
+    return raw ? (JSON.parse(raw) as { state?: string }).state ?? null : null;
+  } catch { return null; }
 }
 
 async function cachedModelEntries(modelId: string) {
@@ -147,17 +187,16 @@ async function cachedModelEntries(modelId: string) {
   return keys.filter((request) => request.url.includes(modelId));
 }
 
-/** True when every pinned file for the model is present in the Cache API. */
+/** True when every pinned file for the model is present and its install completed. */
 export async function modelInstalled(modelId: string = DEFAULT_ONNX_MODEL): Promise<boolean> {
   const spec = modelSpec(modelId);
   if (!spec) return false;
+  if (installFlag(modelId) !== 'complete') return false;
   try {
     const entries = await cachedModelEntries(modelId);
     if (!entries.length) return false;
     return spec.files.every((file) => entries.some((request) => request.url.endsWith(`/${file.path}`)));
-  } catch {
-    return false;
-  }
+  } catch { return false; }
 }
 
 async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
@@ -167,12 +206,10 @@ async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
 
 export type IntegrityReport = { ok: boolean; checked: number; missing: string[]; mismatched: string[] };
 
-/**
- * Re-hashes the cached model files and compares them with the pinned hashes.
- * Runs entirely on the Cache API contents — no network.
- */
+/** Re-hashes the cached model files and compares them with the pinned hashes. */
 export async function verifyModelIntegrity(modelId: string = DEFAULT_ONNX_MODEL): Promise<IntegrityReport> {
-  const spec = specFor(modelId);
+  const spec = modelSpec(modelId);
+  if (!spec) return { ok: false, checked: 0, missing: [], mismatched: ['unknown-model'] };
   const entries = await cachedModelEntries(modelId);
   const missing: string[] = [];
   const mismatched: string[] = [];
@@ -187,11 +224,42 @@ export async function verifyModelIntegrity(modelId: string = DEFAULT_ONNX_MODEL)
       const actual = await sha256Hex(await response.arrayBuffer());
       checked += 1;
       if (actual !== file.sha256) mismatched.push(file.path);
-    } catch {
-      mismatched.push(file.path);
-    }
+    } catch { mismatched.push(file.path); }
   }
   return { ok: missing.length === 0 && mismatched.length === 0, checked, missing, mismatched };
+}
+
+/** Deletes every cached file for a model and forgets its install flag. */
+export async function deleteModel(modelId: string = DEFAULT_ONNX_MODEL): Promise<void> {
+  setInstallFlag(modelId, null);
+  const entries = await cachedModelEntries(modelId);
+  if (entries.length) {
+    const cache = await caches.open(ONNX_CACHE_NAME);
+    await Promise.all(entries.map((request) => cache.delete(request)));
+  }
+  if (worker) { await callWorker({ type: 'dispose', modelId }).catch(() => undefined); }
+}
+
+/**
+ * Cleans up installs that were interrupted (the page was closed mid-download).
+ * Runs at startup: a model flagged "in-progress" is not trusted and its
+ * partial files are removed so the next install starts from a clean cache.
+ */
+export async function recoverInterruptedInstalls(): Promise<string[]> {
+  const cleaned: string[] = [];
+  for (const model of ONNX_MODELS) {
+    const flag = installFlag(model.id);
+    if (flag === 'in-progress') {
+      const entries = await cachedModelEntries(model.id);
+      if (entries.length) {
+        const cache = await caches.open(ONNX_CACHE_NAME);
+        await Promise.all(entries.map((request) => cache.delete(request)));
+      }
+      setInstallFlag(model.id, null);
+      cleaned.push(model.id);
+    }
+  }
+  return cleaned;
 }
 
 export type InstallOptions = {
@@ -200,36 +268,37 @@ export type InstallOptions = {
   onProgress?: (fraction: number, label: string) => void;
 };
 
+export type InstallResult = { modelId: string; device: OnnxDevice; integrity: IntegrityReport };
+
 /**
- * Downloads the pinned model into the browser cache and warms the pipeline.
- * This is the only function that may fetch model files from the network.
+ * Transactional install: download (worker), verify every pinned file, and only
+ * then mark the model installed. Any failure or mismatch removes the partial
+ * files so the cache never holds a half-verified model.
  */
-export async function installModel(options: InstallOptions = {}): Promise<{ modelId: string; device: OnnxDevice }> {
+export async function installModel(options: InstallOptions = {}): Promise<InstallResult> {
   const modelId = options.modelId ?? DEFAULT_ONNX_MODEL;
+  const spec = modelSpec(modelId);
+  if (!spec) throw new Error(`Unknown local model "${modelId}".`);
   const device = options.device ?? await resolveOnnxDevice();
-  if (!device) throw new Error('ONNX local inference is not available in this browser (no WebAssembly).');
+  const eligibility = modelEligibility(spec, device, onnxCapability().memoryGb);
+  if (!device || !eligibility.eligible) throw new Error(eligibility.reason ?? 'ONNX local inference is not available in this browser.');
+  setInstallFlag(modelId, 'in-progress');
   try {
-    const generator = await getGenerator(modelId, device, options.onProgress);
-    await generator([{ role: 'user', content: 'Reply with the single word: ready' }], { max_new_tokens: 4, do_sample: false });
-    return { modelId, device };
-  } catch (error) {
-    if (device === 'webgpu') {
-      // WebGPU adapter existed but the session failed: retry on the CPU backend.
-      disposeOnnxPipeline(modelId);
-      const generator = await getGenerator(modelId, 'wasm', options.onProgress);
-      await generator([{ role: 'user', content: 'Reply with the single word: ready' }], { max_new_tokens: 4, do_sample: false });
-      return { modelId, device: 'wasm' };
+    await callWorker(
+      { type: 'install', modelId, revision: spec.revision, dtype: spec.dtype, device },
+      { onProgress: options.onProgress },
+    );
+    const integrity = await verifyModelIntegrity(modelId);
+    if (!integrity.ok) {
+      await deleteModel(modelId);
+      throw new Error(`Integrity check failed after download: ${[...integrity.missing, ...integrity.mismatched].join(', ')}`);
     }
+    setInstallFlag(modelId, 'complete');
+    return { modelId, device, integrity };
+  } catch (error) {
+    await deleteModel(modelId).catch(() => undefined);
     throw error;
   }
-}
-
-export async function deleteModel(modelId: string = DEFAULT_ONNX_MODEL): Promise<void> {
-  disposeOnnxPipeline(modelId);
-  const entries = await cachedModelEntries(modelId);
-  if (!entries.length) return;
-  const cache = await caches.open(ONNX_CACHE_NAME);
-  await Promise.all(entries.map((request) => cache.delete(request)));
 }
 
 export type OnnxBriefOptions = {
@@ -247,73 +316,50 @@ export type OnnxBriefResult = {
   latencyMs: number;
   firstTokenMs: number | null;
   tokens: number;
+  promptTokens: number;
   device: OnnxDevice;
   modelId: string;
   aborted: boolean;
 };
 
-function extractReply(output: unknown): string {
-  const first = Array.isArray(output) ? output[0] : output;
-  if (first && typeof first === 'object') {
-    const generated = (first as { generated_text?: unknown }).generated_text;
-    if (typeof generated === 'string') return generated.trim();
-    if (Array.isArray(generated)) {
-      const last = generated[generated.length - 1] as { content?: unknown } | undefined;
-      if (last && typeof last.content === 'string') return last.content.trim();
-    }
-  }
-  return '';
-}
-
-/** Context budget: the idea is capped so the prompt stays inside the model's window. */
-export function buildOnnxPrompt(idea: string, instruction?: string): string {
-  return `You are X, a practical product and software studio partner. Turn the idea into a short project brief with the headings Outcome, MVP, Build sequence, Risks. Be specific and concise.${instruction ? `\n\n${instruction}` : ''}\n\nIdea:\n${idea.trim().slice(0, 1500)}`;
-}
-
-/**
- * Runs one build-brief request on the ONNX model entirely in the browser,
- * streaming tokens to `onToken`. The model must already be installed.
- */
+/** Runs one build-brief request in the worker, streaming tokens to `onToken`. */
 export async function generateOnnxBriefStream(options: OnnxBriefOptions): Promise<OnnxBriefResult> {
   const modelId = options.modelId ?? DEFAULT_ONNX_MODEL;
+  const spec = modelSpec(modelId);
+  if (!spec) throw new Error(`Unknown local model "${modelId}".`);
   const device = options.device ?? await resolveOnnxDevice();
   if (!device) throw new Error('ONNX local inference is not available in this browser (no WebAssembly).');
-  const started = performance.now();
-  const generator = await getGenerator(modelId, device, options.onProgress);
-  const { TextStreamer } = await loadRuntime();
-  const prompt = buildOnnxPrompt(options.idea, options.instruction);
-  const tokenizer = (generator as unknown as { tokenizer?: unknown }).tokenizer;
-  let firstTokenMs: number | null = null;
-  let tokens = 0;
-  let streamed = '';
-  const streamer = tokenizer
-    ? new TextStreamer(tokenizer as never, {
-        skip_prompt: true,
-        skip_special_tokens: true,
-        callback_function: (chunk: string) => {
-          if (!chunk) return;
-          if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - started);
-          tokens += 1;
-          streamed += chunk;
-          options.onToken?.(chunk, Math.round(performance.now() - started));
-        },
-      })
-    : undefined;
-  // transformers.js stopping criteria are callable objects (the Callable base
-  // invokes _call when called). A plain object throws "not a function".
-  const isAborted = () => [Boolean(options.signal?.aborted)];
-  const abortCriteria = Object.assign(isAborted, { _call: isAborted });
-  const output = await generator([{ role: 'user', content: prompt }], {
-    max_new_tokens: maxNewTokensFor(device),
-    do_sample: false,
-    return_full_text: false,
-    ...(streamer ? { streamer } : {}),
-    stopping_criteria: [abortCriteria],
-  });
-  const text = extractReply(output) || streamed;
-  const aborted = Boolean(options.signal?.aborted);
-  if (!text && !aborted) throw new Error('The ONNX model returned an empty response.');
-  return { text, latencyMs: Math.round(performance.now() - started), firstTokenMs, tokens, device, modelId, aborted };
+  const requestId = nextRequestId;
+  const onAbort = () => {
+    if (worker) worker.postMessage({ id: nextRequestId++, type: 'abort', targetId: requestId } as WorkerRequest);
+  };
+  options.signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    const result = await callWorker(
+      {
+        type: 'generate', modelId, revision: spec.revision, dtype: spec.dtype, device,
+        prompt: options.idea, instruction: options.instruction,
+        maxNewTokens: maxNewTokensFor(device), contextTokens: CONTEXT_TOKEN_BUDGET,
+      },
+      { onProgress: options.onProgress, onToken: options.onToken },
+    );
+    const rawText = String(result.text ?? '');
+    const text = stripReasoning(rawText);
+    const aborted = Boolean(result.aborted);
+    if (!text && !aborted) throw new Error('The ONNX model returned only reasoning text or an empty response.');
+    return {
+      text,
+      latencyMs: Number(result.latencyMs ?? 0),
+      firstTokenMs: typeof result.firstTokenMs === 'number' ? result.firstTokenMs : null,
+      tokens: Number(result.tokens ?? 0),
+      promptTokens: Number(result.promptTokens ?? 0),
+      device: (result.device as OnnxDevice) ?? device,
+      modelId,
+      aborted,
+    };
+  } finally {
+    options.signal?.removeEventListener('abort', onAbort);
+  }
 }
 
 /** Non-streaming wrapper kept for callers that only need the final text. */
@@ -321,7 +367,14 @@ export async function generateOnnxBrief(options: OnnxBriefOptions): Promise<Onnx
   return generateOnnxBriefStream(options);
 }
 
-/** Releases every warm pipeline (call when the model is no longer needed). */
+/** Releases the warm pipeline in the worker for a model (all devices). */
+export async function disposeOnnxPipeline(modelId: string = DEFAULT_ONNX_MODEL): Promise<void> {
+  if (worker) await callWorker({ type: 'dispose', modelId }).catch(() => undefined);
+}
+
+/** Terminates the worker entirely (all pipelines and memory released). */
 export function disposeAllOnnxPipelines(): void {
-  pipelineCache.clear();
+  worker?.terminate();
+  worker = null;
+  pending.clear();
 }

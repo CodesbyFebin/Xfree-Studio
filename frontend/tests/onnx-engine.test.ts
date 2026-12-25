@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildOnnxPrompt, maxNewTokensFor, preferredOnnxDevice, resolveOnnxDevice } from '../src/onnxEngine';
+import { CONTEXT_TOKEN_BUDGET, maxNewTokensFor, modelEligibility, preferredOnnxDevice, resolveOnnxDevice, stripReasoning } from '../src/onnxEngine';
 import { DEFAULT_ONNX_MODEL, ONNX_MODELS, modelSpec, preferredInstalledModel } from '../src/onnxModels';
 
 test('every registry model is pinned to a revision with hashed files and a licence', () => {
@@ -28,6 +28,26 @@ test('the largest installed model is preferred, with the baseline as fallback', 
   assert.equal(preferredInstalledModel([]), null);
 });
 
+test('hardware eligibility blocks a WebGPU-only model on the WASM backend', () => {
+  const gpuOnly = ONNX_MODELS.find((model) => model.requirements?.requiresWebGpu);
+  assert.ok(gpuOnly, 'a model with a WebGPU requirement exists in the registry');
+  const blocked = modelEligibility(gpuOnly, 'wasm', 8);
+  assert.equal(blocked.eligible, false);
+  assert.match(blocked.reason || '', /WebGPU/);
+  assert.equal(modelEligibility(gpuOnly, 'webgpu', 8).eligible, true);
+  assert.equal(modelEligibility(gpuOnly, 'webgpu', 4).eligible, false, 'too little memory');
+  const baseline = modelSpec(DEFAULT_ONNX_MODEL)!;
+  assert.equal(modelEligibility(baseline, 'wasm', null).eligible, true);
+  assert.equal(modelEligibility(baseline, null, null).eligible, false, 'no WebAssembly');
+});
+
+test('reasoning blocks are stripped and reasoning-only answers are rejected', () => {
+  assert.equal(stripReasoning('<think>hidden chain</think>\n\n**Outcome:** notes app'), '**Outcome:** notes app');
+  assert.equal(stripReasoning('Answer first <think>x</think> then more'), 'Answer first  then more');
+  assert.equal(stripReasoning('<think>never closed because tokens ran out'), '');
+  assert.equal(stripReasoning('plain answer'), 'plain answer');
+});
+
 test('the ONNX device choice is WebGPU when exposed, else WASM, else unavailable', () => {
   assert.equal(preferredOnnxDevice({ wasm: true, webgpu: true, threads: false, memoryGb: 8 }), 'webgpu');
   assert.equal(preferredOnnxDevice({ wasm: true, webgpu: false, threads: false, memoryGb: 8 }), 'wasm');
@@ -47,13 +67,7 @@ test('resolveOnnxDevice asks for a real WebGPU adapter and falls back to WASM', 
   assert.equal(await resolveOnnxDevice(noWasm), null);
 });
 
-test('the prompt budget caps the idea length and keeps the instruction', () => {
-  const prompt = buildOnnxPrompt('x'.repeat(5000), 'Write the entire response in Malayalam (ml).');
-  assert.ok(prompt.length < 1800, `prompt length ${prompt.length}`);
-  assert.match(prompt, /Malayalam \(ml\)/);
-  assert.match(prompt, /Outcome, MVP, Build sequence, Risks/);
-});
-
-test('the token budget is larger on WebGPU than on the CPU backend', () => {
+test('the token budget is larger on WebGPU than on the CPU backend and the context budget is bounded', () => {
   assert.ok(maxNewTokensFor('webgpu') > maxNewTokensFor('wasm'));
+  assert.ok(CONTEXT_TOKEN_BUDGET > 1000 && CONTEXT_TOKEN_BUDGET < 8192);
 });

@@ -8,7 +8,13 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{collections::HashMap, env, net::SocketAddr, sync::Arc};
+use std::{
+    collections::HashMap,
+    env,
+    net::SocketAddr,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 use tokio::sync::RwLock;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use uuid::Uuid;
@@ -20,12 +26,46 @@ const MAX_IN_MEMORY_TASKS: usize = 1_000;
 #[derive(Clone)]
 struct AppState {
     tasks: Arc<RwLock<HashMap<Uuid, AgentTask>>>,
-    /// Shared bearer token required by every /v1 and /experimental route.
-    api_token: Arc<String>,
+    /// Accepted bearer tokens: the current one first, then an optional previous
+    /// token kept only while rotating. Both are checked in constant time.
+    api_tokens: Arc<Vec<String>>,
+    /// Per-token request counter for the simple fixed-window rate limit.
+    rate: Arc<Mutex<HashMap<u64, (Instant, u32)>>>,
 }
 
-/// Minimum length accepted for XFREE_API_TOKEN. A short token is refused at startup.
+/// Minimum length accepted for an API token. A short token is refused at startup.
 const MIN_API_TOKEN_LEN: usize = 24;
+/// Requests allowed per token in one rate-limit window.
+const RATE_LIMIT_MAX: u32 = 120;
+const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(60);
+
+impl AppState {
+    /// Records one request for `key`. Returns false when the window is full.
+    fn take_rate_slot(&self, key: u64) -> bool {
+        let mut guard = self.rate.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let now = Instant::now();
+        let entry = guard.entry(key).or_insert((now, 0));
+        if now.duration_since(entry.0) >= RATE_LIMIT_WINDOW {
+            *entry = (now, 0);
+        }
+        if entry.1 >= RATE_LIMIT_MAX {
+            return false;
+        }
+        entry.1 += 1;
+        true
+    }
+}
+
+/// FNV-1a hash of a token, used only as a non-reversible identifier in logs and
+/// as the rate-limit key. The raw token is never logged or stored in the map.
+fn token_hash(token: &str) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in token.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
 
 /// Compares two byte strings without short-circuiting on the first difference.
 fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
@@ -53,26 +93,56 @@ fn bearer_token(header_value: &str) -> Option<&str> {
 /// Authentication gate for the permission-controlled API. Runs before every
 /// protected handler; a missing or wrong token is 401 and the handler never runs.
 async fn require_token(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let path = request.uri().path().to_string();
+    let method = request.method().as_str().to_string();
     let supplied = request
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(bearer_token);
-    match supplied {
-        Some(token) if constant_time_eq(token.as_bytes(), state.api_token.as_bytes()) => {
-            next.run(request).await
-        }
-        Some(_) => (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"error":"invalid_token","message":"The bearer token was not accepted."})),
-        )
-            .into_response(),
-        None => (
+    let Some(token) = supplied else {
+        return (
             StatusCode::UNAUTHORIZED,
             Json(json!({"error":"unauthorized","message":"Send Authorization: Bearer <token>."})),
         )
-            .into_response(),
+            .into_response();
+    };
+    // Every accepted token (current and, while rotating, the previous one) is
+    // compared in constant time so the position of a match is not observable.
+    let mut accepted = false;
+    for candidate in state.api_tokens.iter() {
+        if constant_time_eq(token.as_bytes(), candidate.as_bytes()) {
+            accepted = true;
+        }
     }
+    if !accepted {
+        tracing::warn!(method = %method, path = %path, "api request rejected: invalid token");
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"error":"invalid_token","message":"The bearer token was not accepted."})),
+        )
+            .into_response();
+    }
+    let key = token_hash(token);
+    if !state.take_rate_slot(key) {
+        tracing::warn!(token_id = format!("{key:016x}"), method = %method, path = %path, "api request rejected: rate limit");
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "60")],
+            Json(json!({"error":"rate_limited","message":"Too many requests for this token; retry in a minute."})),
+        )
+            .into_response();
+    }
+    let response = next.run(request).await;
+    // Audit log: token id (hash, not the token), method, path and status only.
+    tracing::info!(
+        token_id = format!("{key:016x}"),
+        method = %method,
+        path = %path,
+        status = response.status().as_u16(),
+        "api request"
+    );
+    response
 }
 #[derive(Deserialize)]
 struct CreateTask {
@@ -246,16 +316,32 @@ async fn main() {
         .allow_origin(origin)
         .allow_methods([Method::GET, Method::POST])
         .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
-    let api_token = env::var("XFREE_API_TOKEN").unwrap_or_default();
-    if api_token.trim().len() < MIN_API_TOKEN_LEN {
+    let current_token = env::var("XFREE_API_TOKEN").unwrap_or_default();
+    let current_token = current_token.trim().to_string();
+    if current_token.len() < MIN_API_TOKEN_LEN {
         eprintln!(
             "XFREE_API_TOKEN must be set to a random secret of at least {MIN_API_TOKEN_LEN} characters; refusing to start an unauthenticated API."
         );
         std::process::exit(1);
     }
+    // Optional rotation: XFREE_API_TOKEN_PREVIOUS is accepted alongside the
+    // current token until every client has moved to the new one.
+    let mut api_tokens = vec![current_token];
+    let previous_token = env::var("XFREE_API_TOKEN_PREVIOUS").unwrap_or_default().trim().to_string();
+    if !previous_token.is_empty() {
+        if previous_token.len() < MIN_API_TOKEN_LEN {
+            eprintln!(
+                "XFREE_API_TOKEN_PREVIOUS must be at least {MIN_API_TOKEN_LEN} characters when set."
+            );
+            std::process::exit(1);
+        }
+        api_tokens.push(previous_token);
+    }
+    tracing::info!(tokens = api_tokens.len(), "api authentication enabled");
     let state = AppState {
         tasks: Arc::new(RwLock::new(HashMap::new())),
-        api_token: Arc::new(api_token.trim().to_string()),
+        api_tokens: Arc::new(api_tokens),
+        rate: Arc::new(Mutex::new(HashMap::new())),
     };
     // Everything under /v1 and the experimental MCP endpoint requires the bearer token.
     let protected = Router::new()
@@ -304,6 +390,26 @@ mod tests {
         assert_eq!(bearer_token("Bearer "), None);
         assert_eq!(bearer_token(""), None);
         assert_eq!(bearer_token("abc123"), None);
+    }
+
+    #[test]
+    fn token_hash_is_deterministic_and_differs_between_tokens() {
+        assert_eq!(token_hash("token-a"), token_hash("token-a"));
+        assert_ne!(token_hash("token-a"), token_hash("token-b"));
+    }
+
+    #[test]
+    fn rate_limit_allows_a_burst_then_blocks_and_is_per_token() {
+        let state = AppState {
+            tasks: Arc::new(RwLock::new(HashMap::new())),
+            api_tokens: Arc::new(vec!["test-token-value-at-least-24".to_string()]),
+            rate: Arc::new(Mutex::new(HashMap::new())),
+        };
+        for _ in 0..RATE_LIMIT_MAX {
+            assert!(state.take_rate_slot(7));
+        }
+        assert!(!state.take_rate_slot(7));
+        assert!(state.take_rate_slot(8), "another token keeps its own budget");
     }
 
     #[test]

@@ -26,6 +26,15 @@ protected.
   The comparison is constant-time.
 - `CORS_ORIGIN` (default `http://localhost:5173`) controls the allowed origin;
   `Authorization` and `Content-Type` are the allowed headers.
+- **Rotation:** set `XFREE_API_TOKEN_PREVIOUS` to the old token (also ≥ 24
+  characters). Both tokens are accepted until clients move over; remove the
+  variable and restart to finish the rotation. Both are compared in constant
+  time.
+- **Rate limit:** 120 requests per minute per token, fixed window. Over the
+  limit the API answers `429 {"error":"rate_limited"}` with `Retry-After: 60`.
+- **Audit log:** every authenticated request logs one line with a hash of the
+  token (never the token), method, path and status. Rejected requests log a
+  warning with the reason (`invalid token`, `rate limit`).
 
 ```bash
 export XFREE_API_TOKEN="$(openssl rand -hex 24)"

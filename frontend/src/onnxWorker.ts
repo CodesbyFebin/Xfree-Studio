@@ -53,6 +53,17 @@ function keyOf(modelId: string, revision: string, device: Device) {
 async function getGenerator(modelId: string, revision: string, dtype: string, device: Device, onProgress?: (fraction: number, label: string) => void) {
   const key = keyOf(modelId, revision, device);
   if (!pipelines.has(key)) {
+    // One pipeline per model at a time: a second session on another device
+    // (e.g. WebGPU then WASM) doubles the memory and can fail with bad_alloc.
+    for (const [existingKey, existing] of [...pipelines]) {
+      if (existingKey.startsWith(`${modelId}|${revision}|`) && existingKey !== key) {
+        pipelines.delete(existingKey);
+        try {
+          const old = await existing;
+          await (old as unknown as { dispose?: () => Promise<void> }).dispose?.();
+        } catch { /* already gone */ }
+      }
+    }
     pipelines.set(key, (async () => {
       const generator = await pipeline('text-generation', modelId, {
         dtype: dtype as 'q4' | 'q4f16',

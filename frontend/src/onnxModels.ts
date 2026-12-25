@@ -206,16 +206,6 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
         "path": "tokenizer_config.json",
         "size": 10069,
         "sha256": "5dcac2c1306b11d1e18ec4c024a174bded2ca3178ce87b0aa590711696407f3d"
-      },
-      {
-        "path": "processor_config.json",
-        "size": 1300,
-        "sha256": "14932921ca485d458a04dafd8069fbb0a4505622a48208d19ed247115801385b"
-      },
-      {
-        "path": "preprocessor_config.json",
-        "size": 336,
-        "sha256": "6a970fd06f30e6943b3e2c14d5d3b42d49b06cf99b99103d56689bef462d90f8"
       }
     ]
   }

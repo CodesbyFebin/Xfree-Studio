@@ -299,7 +299,10 @@ export async function generateOnnxBriefStream(options: OnnxBriefOptions): Promis
         },
       })
     : undefined;
-  const abortCriteria = { _call: () => [Boolean(options.signal?.aborted)] };
+  // transformers.js stopping criteria are callable objects (the Callable base
+  // invokes _call when called). A plain object throws "not a function".
+  const isAborted = () => [Boolean(options.signal?.aborted)];
+  const abortCriteria = Object.assign(isAborted, { _call: isAborted });
   const output = await generator([{ role: 'user', content: prompt }], {
     max_new_tokens: maxNewTokensFor(device),
     do_sample: false,

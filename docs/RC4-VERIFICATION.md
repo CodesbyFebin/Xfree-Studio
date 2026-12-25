@@ -22,7 +22,7 @@ Rust and cross-browser checks therefore run in CI, which has the toolchains.
 | 7 | Malayalam inference benchmark | blocked | needs a real local or cloud model; script detection is unit-tested |
 | 8 | Android APK | blocked | no Android SDK/JDK in the sandbox; Capacitor 9 web tests pass |
 | 9 | iOS target | blocked | no Xcode in the sandbox |
-| 10 | Chromium, Firefox, WebKit tests | CI job added | `cross-browser` job: `npx playwright install --with-deps chromium firefox webkit`, then `npm run test:cross-browser`; Chromium passed locally (7/7), Firefox/WebKit pending CI |
+| 10 | Chromium, Firefox, WebKit tests | done | `cross-browser` CI job (Playwright): chromium 7/7, firefox 7/7, webkit 7/7 on `cdaddde` |
 | 11 | Accessibility | done for 4 pages | `npm run test:a11y` (axe-core, WCAG 2.0/2.1/2.2 A+AA): 0 violations on landing, Command, Projects and Know Your Agent; one serious finding (label-content-name-mismatch on the landing brand link) was fixed |
 | 12 | Performance benchmarks | done (localhost) | `npm run test:perf`: bundle sizes and navigation timings — see below |
 | 13 | Deployed headers and live smoke | blocked | no deploy credentials; `npm run test:smoke` was exercised against a local header stand-in (6/6) |

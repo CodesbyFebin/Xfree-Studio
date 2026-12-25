@@ -9,10 +9,14 @@ const root = process.cwd();
 const source = path.join(root, 'node_modules', 'onnxruntime-web', 'dist');
 const target = path.join(root, 'dist', 'ort');
 const files = [
-  'ort-wasm-simd-threaded.mjs',
-  'ort-wasm-simd-threaded.wasm',
+  // Transformers.js v4 loads the asyncify build for text generation; the
+  // jsep build backs WebGPU and the plain build is the generic fallback.
+  'ort-wasm-simd-threaded.asyncify.mjs',
+  'ort-wasm-simd-threaded.asyncify.wasm',
   'ort-wasm-simd-threaded.jsep.mjs',
   'ort-wasm-simd-threaded.jsep.wasm',
+  'ort-wasm-simd-threaded.mjs',
+  'ort-wasm-simd-threaded.wasm',
 ];
 
 fs.mkdirSync(target, { recursive: true });

@@ -102,6 +102,14 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: npx cap sync android
+      - name: Prepare the generated Cordova plugins project
+        run: |
+          cd android/capacitor-cordova-android-plugins
+          # With no Cordova plugins the Capacitor 9 CLI does not generate
+          # cordova.variables.gradle, while the project template still reads
+          # cdvPluginPostBuildExtras. Provide the empty definition.
+          printf 'ext {\n  cdvPluginPostBuildExtras = []\n  cordovaConfig = [:]\n}\n' > cordova.variables.gradle
+          grep -q 'cordova.variables.gradle' build.gradle || printf '\napply from: "cordova.variables.gradle"\n' >> build.gradle
       - name: Build debug APK
         run: |
           cd android

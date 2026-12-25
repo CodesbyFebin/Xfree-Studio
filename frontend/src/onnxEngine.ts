@@ -74,7 +74,7 @@ export function maxNewTokensFor(device: OnnxDevice): number {
 /** Prompt token budget handed to the worker's tokenizer-aware truncation. */
 export const CONTEXT_TOKEN_BUDGET = 3072;
 /** How long a WebGPU generation may take to produce its first token before the WASM fallback runs. */
-export const FIRST_TOKEN_TIMEOUT_MS = 90000;
+export const FIRST_TOKEN_TIMEOUT_MS = 60000;
 
 export type ModelEligibility = { eligible: boolean; reason?: string };
 
@@ -358,9 +358,10 @@ export async function generateOnnxBriefStream(options: OnnxBriefOptions): Promis
   );
   try {
     let result = await run(device, device === 'webgpu' ? FIRST_TOKEN_TIMEOUT_MS : undefined);
-    // A software WebGPU adapter can accept a session and then stall: if no
-    // token arrived in time, retry once on the WASM CPU backend.
-    if (device === 'webgpu' && result.firstTokenMs === null && result.aborted) {
+    // A software WebGPU adapter can accept a session and then crawl: when the
+    // first-token deadline aborts the generation with only a few tokens, retry
+    // once on the WASM CPU backend.
+    if (device === 'webgpu' && result.aborted && Number(result.tokens ?? 0) < 8) {
       result = await run('wasm');
     }
     const rawText = String(result.text ?? '');

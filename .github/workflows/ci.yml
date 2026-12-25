@@ -109,7 +109,8 @@ jobs:
           # cordova.variables.gradle, while the project template still reads
           # cdvPluginPostBuildExtras. Provide the empty definition.
           printf 'ext {\n  cdvPluginPostBuildExtras = []\n  cordovaConfig = [:]\n}\n' > cordova.variables.gradle
-          grep -q 'cordova.variables.gradle' build.gradle || printf '\napply from: "cordova.variables.gradle"\n' >> build.gradle
+          # The apply line has to come before the `for (def func : cdvPluginPostBuildExtras)` loop at the end.
+          grep -q 'cordova.variables.gradle' build.gradle || { printf 'apply from: "cordova.variables.gradle"\n' > build.gradle.tmp && cat build.gradle >> build.gradle.tmp && mv build.gradle.tmp build.gradle; }
       - name: Build debug APK
         run: |
           cd android

@@ -24,7 +24,7 @@ const CHROME_CANDIDATES = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/
 const executablePath = CHROME_CANDIDATES.find((candidate) => fs.existsSync(candidate));
 if (!executablePath) { console.error('No Chrome/Chromium binary found. Set CHROME_PATH.'); process.exit(1); }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   let file = path.join(dist, decodeURIComponent(url.pathname));

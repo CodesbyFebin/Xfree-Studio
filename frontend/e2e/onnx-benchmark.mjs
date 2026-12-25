@@ -37,6 +37,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const report = { startedAt: new Date().toISOString(), base, results: [], ok: false };
+const diagnostics = { console: [], pageErrors: [], failedRequests: [], crashed: false };
 let failures = 0;
 
 async function runPrompt(page, label, prompt, { timeout = 600000 } = {}) {
@@ -92,6 +93,10 @@ async function runPrompt(page, label, prompt, { timeout = 600000 } = {}) {
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900 });
+  page.on('console', (message) => { if (diagnostics.console.length < 60) diagnostics.console.push(`${message.type()}: ${message.text().slice(0, 300)}`); });
+  page.on('pageerror', (error) => { if (diagnostics.pageErrors.length < 20) diagnostics.pageErrors.push(String(error).slice(0, 400)); });
+  page.on('requestfailed', (request) => { if (diagnostics.failedRequests.length < 20) diagnostics.failedRequests.push(`${request.url().slice(0, 160)} ${request.failure()?.errorText || ''}`); });
+  page.on('error', (error) => { diagnostics.crashed = true; diagnostics.pageErrors.push(`CRASH: ${String(error).slice(0, 400)}`); });
   await page.goto(`${base}/studio`, { waitUntil: 'networkidle2', timeout: 60000 });
   await page.evaluate(() => {
     const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
@@ -110,9 +115,16 @@ try {
   });
   if (!clickedDownload) throw new Error('download button not available');
   await page.waitForFunction(
-    () => (document.querySelector('.onnx-panel')?.textContent || '').includes('Model installed'),
+    () => {
+      const text = document.querySelector('.onnx-panel')?.textContent || '';
+      return text.includes('Model installed') || text.includes('Model download failed');
+    },
     { timeout: 900000, polling: 2000 },
   );
+  const panelText = await page.evaluate(() => document.querySelector('.onnx-panel')?.textContent || '');
+  if (panelText.includes('Model download failed')) {
+    throw new Error((panelText.match(/Model download failed[^.]*/) || ['Model download failed'])[0].slice(0, 400));
+  }
   report.installMs = Date.now() - downloadStarted;
   console.log(`PASS  model downloaded and installed in ${Math.round(report.installMs / 1000)} s`);
 
@@ -147,7 +159,13 @@ try {
   console.log(`FAIL  ${report.error}`);
 } finally {
   report.finishedAt = new Date().toISOString();
+  report.diagnostics = diagnostics;
   fs.writeFileSync(path.join(root, 'e2e', 'onnx-benchmark.json'), JSON.stringify(report, null, 2));
+  if (!report.ok) {
+    console.log('page errors:', diagnostics.pageErrors.slice(0, 5).join(' | ') || '(none)');
+    console.log('failed requests:', diagnostics.failedRequests.slice(0, 5).join(' | ') || '(none)');
+    console.log('console tail:', diagnostics.console.slice(-8).join(' | ') || '(none)');
+  }
   await browser.close();
   server.close();
 }

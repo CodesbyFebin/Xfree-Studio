@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run build
       - run: npm test
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run test:e2e
         env:
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run build
       - run: npm run test:cross-browser
@@ -99,7 +99,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm ci
+      - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: npx cap sync android
       - name: Build debug APK
@@ -124,10 +124,10 @@ jobs:
         with:
           # The Capacitor 9 CLI requires Node >= 24.
           node-version: '24'
-      - run: npm ci
-      # The lockfile was generated on Linux and does not carry Rollup's darwin
-      # binary; add it for this runner (npm optional-dependency issue).
-      - run: npm install --no-save @rollup/rollup-darwin-arm64@$(node -p "require('rollup/package.json').version")
+      # Node 24 ships npm 11, which rejects the npm-10 lockfile with `ci`;
+      # `install --ignore-scripts` resolves the platform binaries and skips
+      # onnxruntime-node's binary download postinstall.
+      - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm run build
       - run: npx cap sync ios
       - name: Build unsigned iOS simulator app
@@ -148,7 +148,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run test:onnx-benchmark
         env:

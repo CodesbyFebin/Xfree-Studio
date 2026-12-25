@@ -10,7 +10,7 @@
 // on-device path is used instead. Whether a device really runs the model is
 // verified only by a successful `prompt()` call.
 
-import { DEFAULT_ONNX_MODEL, modelInstalled, onnxCapability } from './onnxEngine';
+import { DEFAULT_ONNX_MODEL, modelInstalled, onnxCapability, resolveOnnxDevice } from './onnxEngine';
 
 export type LocalEngineId = 'chrome-prompt-api' | 'onnx-webgpu' | 'onnx-wasm' | 'firebase-on-device';
 export type LocalEngineState = 'available' | 'downloadable' | 'downloading' | 'unavailable' | 'unknown';
@@ -82,10 +82,11 @@ export async function probeOnnxEngines(modelId: string = DEFAULT_ONNX_MODEL): Pr
   }
   const installed = await modelInstalled(modelId);
   const detail = installed ? 'Model is cached on this device.' : 'Model is not downloaded yet; it needs explicit approval to download.';
+  const resolved = await resolveOnnxDevice();
   return [
-    capability.webgpu
+    resolved === 'webgpu'
       ? { id: 'onnx-webgpu', state: installed ? 'available' : 'downloadable', detail: `${detail} WebGPU backend.` }
-      : { id: 'onnx-webgpu', state: 'unavailable', detail: 'This browser does not expose navigator.gpu.' },
+      : { id: 'onnx-webgpu', state: 'unavailable', detail: 'No WebGPU adapter is available in this browser.' },
     { id: 'onnx-wasm', state: installed ? 'available' : 'downloadable', detail: `${detail} WASM CPU backend.` },
   ];
 }

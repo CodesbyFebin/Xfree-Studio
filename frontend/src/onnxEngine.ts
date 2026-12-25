@@ -57,6 +57,24 @@ export function preferredOnnxDevice(capability: OnnxCapability): OnnxDevice | nu
   return capability.webgpu ? 'webgpu' : 'wasm';
 }
 
+/**
+ * Resolves the device by asking for a real WebGPU adapter. A browser can
+ * expose `navigator.gpu` and still fail to create an adapter (headless, no
+ * GPU, blocklisted driver); in that case WASM is used.
+ */
+export async function resolveOnnxDevice(scope: unknown = globalThis): Promise<OnnxDevice | null> {
+  const capability = onnxCapability(scope);
+  if (!capability.wasm) return null;
+  if (capability.webgpu) {
+    try {
+      const gpu = (scope as { navigator?: { gpu?: { requestAdapter?: () => Promise<unknown | null> } } }).navigator?.gpu;
+      const adapter = await gpu?.requestAdapter?.();
+      if (adapter) return 'webgpu';
+    } catch { /* fall through to WASM */ }
+  }
+  return 'wasm';
+}
+
 type ProgressEvent = { status: 'initiate' | 'download' | 'progress' | 'done' | 'ready'; file?: string; name?: string; progress?: number; loaded?: number; total?: number };
 
 type TransformersModule = typeof import('@huggingface/transformers');
@@ -132,12 +150,23 @@ export type InstallOptions = {
  */
 export async function installModel(options: InstallOptions = {}): Promise<{ modelId: string; device: OnnxDevice }> {
   const modelId = options.modelId ?? DEFAULT_ONNX_MODEL;
-  const device = options.device ?? preferredOnnxDevice(onnxCapability());
+  const device = options.device ?? await resolveOnnxDevice();
   if (!device) throw new Error('ONNX local inference is not available in this browser (no WebAssembly).');
-  const generator = await getGenerator(modelId, device, options.onProgress);
-  // A zero-length warm-up confirms the pipeline actually runs.
-  await generator([{ role: 'user', content: 'Reply with the single word: ready' }], { max_new_tokens: 4, do_sample: false });
-  return { modelId, device };
+  try {
+    const generator = await getGenerator(modelId, device, options.onProgress);
+    // A short warm-up confirms the pipeline actually runs.
+    await generator([{ role: 'user', content: 'Reply with the single word: ready' }], { max_new_tokens: 4, do_sample: false });
+    return { modelId, device };
+  } catch (error) {
+    if (device === 'webgpu') {
+      // WebGPU adapter existed but the session failed: retry on the CPU backend.
+      pipelineCache.delete(`${modelId}|webgpu`);
+      const generator = await getGenerator(modelId, 'wasm', options.onProgress);
+      await generator([{ role: 'user', content: 'Reply with the single word: ready' }], { max_new_tokens: 4, do_sample: false });
+      return { modelId, device: 'wasm' };
+    }
+    throw error;
+  }
 }
 
 export async function deleteModel(modelId: string = DEFAULT_ONNX_MODEL): Promise<void> {
@@ -178,7 +207,7 @@ function extractReply(output: unknown): string {
  */
 export async function generateOnnxBrief(options: OnnxBriefOptions): Promise<OnnxBriefResult> {
   const modelId = options.modelId ?? DEFAULT_ONNX_MODEL;
-  const device = options.device ?? preferredOnnxDevice(onnxCapability());
+  const device = options.device ?? await resolveOnnxDevice();
   if (!device) throw new Error('ONNX local inference is not available in this browser (no WebAssembly).');
   const started = performance.now();
   const generator = await getGenerator(modelId, device, options.onProgress);

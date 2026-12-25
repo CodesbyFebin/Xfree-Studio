@@ -117,9 +117,13 @@ export function pickLocalEngine(statuses: LocalEngineStatus[], preference: Local
     return status.state === 'available' || status.state === 'downloadable' || status.state === 'downloading';
   };
   if (preference !== 'auto') return usable(preference) ? preference : null;
-  if (usable('chrome-prompt-api')) return 'chrome-prompt-api';
+  const chrome = statuses.find((item) => item.id === 'chrome-prompt-api');
+  // A Prompt API model that is already available beats everything; one that
+  // still needs a browser download loses to an installed ONNX model.
+  if (chrome?.state === 'available') return 'chrome-prompt-api';
   if (usable('onnx-webgpu')) return 'onnx-webgpu';
   if (usable('onnx-wasm')) return 'onnx-wasm';
+  if (usable('chrome-prompt-api')) return 'chrome-prompt-api';
   return usable('firebase-on-device') ? 'firebase-on-device' : null;
 }
 

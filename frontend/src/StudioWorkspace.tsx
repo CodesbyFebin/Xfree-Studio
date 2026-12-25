@@ -216,6 +216,7 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
       setAiReply(response.text); setAiSource(response.source); setAiTrace(response.trace);
       setMessage(`AI request completed · ${response.source === 'on_device' ? 'Gemini Nano on-device' : 'Firebase AI Logic cloud'} · ${response.trace.latencyMs ?? '—'} ms`);
     } catch (error) {
+      console.error('AI request failed:', error);
       setAiError(userFacingAIError(error));
     } finally {
       window.clearTimeout(waitTimer);

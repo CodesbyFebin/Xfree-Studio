@@ -84,3 +84,11 @@ test('auto picks an installed ONNX model after the Prompt API and never a model 
   assert.equal(pickLocalEngine([chromeMissing, onnxDownloadable, firebase], 'auto'), 'firebase-on-device');
   assert.equal(pickLocalEngine([chromeMissing, onnxDownloadable, firebase], 'onnx-wasm'), null);
 });
+
+test('an installed ONNX model beats a Prompt API model that still needs a browser download', () => {
+  const firebase = firebaseOnDeviceStatus();
+  const chromeDownloadable = { id: 'chrome-prompt-api' as const, state: 'downloadable' as const, detail: '' };
+  const onnxInstalled = { id: 'onnx-wasm' as const, state: 'available' as const, detail: '' };
+  assert.equal(pickLocalEngine([chromeDownloadable, onnxInstalled, firebase], 'auto'), 'onnx-wasm');
+  assert.equal(pickLocalEngine([{ ...chromeDownloadable, state: 'available' as const }, onnxInstalled, firebase], 'auto'), 'chrome-prompt-api');
+});

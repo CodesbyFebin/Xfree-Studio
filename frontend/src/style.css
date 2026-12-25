@@ -164,3 +164,6 @@
 
 /* Rust backend panel output. */
 .backend-output{margin:8px 0 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:11px;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
+
+/* Local engine status line. */
+.local-engine-line{margin:6px 0 0;font-size:11px;line-height:1.5;color:var(--muted)}

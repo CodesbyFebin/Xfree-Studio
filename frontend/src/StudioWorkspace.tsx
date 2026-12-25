@@ -3,7 +3,7 @@ import type { User, ConfirmationResult } from 'firebase/auth';
 import { firebaseEnabled, watchUser, login, logout, emailLogin, sendPhoneCode, uploadProject, downloadProjects } from './firebase';
 import { ArrowRight, Code2, Download, FileCode2, FolderOpen, Play, Save, ShieldAlert, Sparkles, Workflow } from 'lucide-react';
 import { exportProject, generateProject, generateSpec, listProjects, previewHtml, saveProject, type StudioProject } from './studio';
-import { currentCloudModel, generateAIStarter, generateBuildBrief, userFacingAIError, type AIChoice, type InferenceSource } from './ai';
+import { currentCloudModel, generateAIStarter, generateBuildBrief, generateBuildBriefOnDevice, probeLocalEngines, userFacingAIError, type AIChoice, type InferenceSource } from './ai';
 import type { RoutingTrace } from './privacy';
 import { approveProject, isProjectApproved, reviewProject } from './projectSafety';
 import { VaultError, decryptVault, deleteVault, encryptVault, loadVault, saveVault, vaultSummary, type VaultEnvelope } from './vault';
@@ -44,10 +44,18 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
   const [backendOutput, setBackendOutput] = useState('');
   const [backendTool, setBackendTool] = useState('word_count');
   const [backendInput, setBackendInput] = useState('one two three');
+  const [localEngines, setLocalEngines] = useState('Checking local engines…');
   const [policy, setPolicy] = useState(() => getCloudPolicy());
   const [policyBusy, setPolicyBusy] = useState(false);
   useEffect(() => watchUser(setUser), []);
   useEffect(() => subscribeCloudPolicy(setPolicy), []);
+  useEffect(() => {
+    let active = true;
+    void probeLocalEngines().then((statuses) => {
+      if (active) setLocalEngines(statuses.map((status) => `${status.id === 'chrome-prompt-api' ? 'Chrome Prompt API' : 'Firebase on-device'}: ${status.state}`).join(' · '));
+    }).catch(() => { if (active) setLocalEngines('Local engine probe failed.'); });
+    return () => { active = false; };
+  }, []);
   async function backendAction(action: () => Promise<string>) {
     if (backendBusy) return;
     setBackendBusy(true);
@@ -139,7 +147,9 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
       setMessage('Still waiting after 20 seconds. The request is still running; do not submit it again yet. Check App Check, model availability, and network access.');
     }, 20_000);
     try {
-      const response = await generateBuildBrief(promptForRequest, aiMode, undefined, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY');
+      const response = aiMode === 'On-device'
+        ? await generateBuildBriefOnDevice(promptForRequest, undefined, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY')
+        : await generateBuildBrief(promptForRequest, aiMode, undefined, cloudConsent ? 'PUBLIC' : 'LOCAL_ONLY');
       setAiReply(response.text); setAiSource(response.source); setAiTrace(response.trace);
       setMessage(`AI request completed · ${response.source === 'on_device' ? 'Gemini Nano on-device' : 'Firebase AI Logic cloud'} · ${response.trace.latencyMs ?? '—'} ms`);
     } catch (error) {
@@ -180,6 +190,7 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
         <label className="studio-ai-consent"><input type="checkbox" checked={aiCloudConsent} disabled={aiBusy} onChange={event => setAiCloudConsent(event.target.checked)} /> Allow this prompt to use Firebase AI Logic cloud if the selected mode needs it.</label>
         <p className="studio-ai-disclosure">{aiMode === 'Cloud' && !aiCloudConsent ? 'Cloud needs your consent for this prompt. No model request will be sent.' : !aiCloudConsent ? 'LOCAL_ONLY privacy gate: no cloud request or fallback is allowed until you check the box. Local mode requires supported Gemini Nano.' : aiMode === 'On-device' ? 'Local-only mode never uses cloud, even when consent is checked.' : aiMode === 'Hybrid' ? 'Hybrid prefers Gemini Nano and may send this prompt to Firebase AI Logic cloud when needed.' : 'Cloud mode sends this prompt to Firebase AI Logic.'}</p>
         <div className={'policy-strip ' + (policy.cloudAIEnabled ? 'policy-open' : 'policy-closed')} role="status"><span className="policy-dot" aria-hidden="true"/><span><strong>Cloud policy: {policy.cloudAIEnabled ? 'allowed' : 'closed'}</strong> · {policy.reason}{policy.confirmedAt ? ' Confirmed ' + new Date(policy.confirmedAt).toLocaleTimeString() + '.' : ''}</span><button type="button" disabled={policyBusy} onClick={retryPolicy}>{policyBusy ? 'Checking policy…' : 'Retry policy'}</button></div>
+        <p className="local-engine-line" role="status">Local engines · {localEngines}. On-device mode prefers the direct Chrome Prompt API when this browser exposes it, then the Firebase on-device path. Nothing here contacts the network.</p>
         {aiBusy && <p className="studio-ai-status" role="status">Waiting for Firebase AI Logic response…</p>}
         {aiError && <p className="studio-ai-error" role="alert">{aiError}</p>}
         {aiReply && <div className="studio-ai-response" aria-live="polite"><div><strong>Gemini response</strong><span>{aiSource === 'on_device' ? 'Gemini Nano · on-device' : 'Firebase AI Logic · cloud'} · {aiTrace?.latencyMs ?? '—'} ms</span></div><pre>{aiReply}</pre></div>}

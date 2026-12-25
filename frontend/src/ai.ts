@@ -18,6 +18,7 @@ export type AutomaticFallbackEvent = { label: 'Automatic Fallback'; reason: stri
 export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace; automaticFallback?: AutomaticFallbackEvent };
 import { assertCloudConsent, route, type RoutingTrace, type PrivacyLabel } from './privacy';
 import { routeLanguage, type LanguageRouting } from './language';
+import { firebaseOnDeviceStatus, generateLocalBrief, pickLocalEngine, probeChromePromptApi, type LocalEngineStatus } from './localEngine';
 
 export const currentCloudModel = () => configuredCloudModel();
 
@@ -246,4 +247,43 @@ ${idea.trim().slice(0, 3000)}`;
     announceFallback('Firebase AI Logic reported an in-cloud response for Hybrid mode.');
   }
   return { text, source, trace: { ...trace, language: language.tag, source, latencyMs: Math.round(performance.now() - started) }, automaticFallback };
+}
+
+/**
+ * Local engine status for the UI: the direct Chrome Prompt API probe and the
+ * Firebase on-device path (whose state is known only when a request runs).
+ */
+export async function probeLocalEngines(): Promise<LocalEngineStatus[]> {
+  return [await probeChromePromptApi(), firebaseOnDeviceStatus()];
+}
+
+/**
+ * On-device-only build brief using the first usable local engine: the direct
+ * Chrome Prompt API when the browser exposes it, otherwise the Firebase AI
+ * Logic on-device path. No cloud request can happen here — the trace is
+ * forced to LOCAL_ONLY regardless of the caller's label.
+ */
+export async function generateBuildBriefOnDevice(
+  idea: string,
+  onModelProgress?: (progress: number) => void,
+  label: PrivacyLabel = 'LOCAL_ONLY',
+): Promise<BuildBrief> {
+  const trace = route(idea, label, 'On-device');
+  const language = routeLanguage(idea);
+  const engine = pickLocalEngine([await probeChromePromptApi(), firebaseOnDeviceStatus()], 'auto');
+  if (engine === 'chrome-prompt-api') {
+    const started = performance.now();
+    const local = await generateLocalBrief({
+      idea,
+      instruction: language.instruction,
+      languages: language.deviceLanguages,
+      onProgress: onModelProgress,
+    });
+    return {
+      text: local.text,
+      source: 'on_device',
+      trace: { ...trace, language: language.tag, source: 'on_device', latencyMs: Math.round(performance.now() - started) },
+    };
+  }
+  return generateBuildBrief(idea, 'On-device', onModelProgress, label);
 }

@@ -1,6 +1,7 @@
 # Hardened-by-default: only a health check is public.
-# DO NOT proxy /v1 or /experimental to the public internet
-# until proper authentication, authorization and rate limiting exist.
+# /v1 and /experimental now require Authorization: Bearer <XFREE_API_TOKEN>,
+# but they are still not proxied here: add rate limiting and review before
+# exposing them to the public internet.
 api.xfree.in {
     encode zstd gzip
     header {

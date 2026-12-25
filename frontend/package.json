@@ -16,7 +16,8 @@
     "test": "npm run test:unit && npx --yes firebase-tools@14.27.0 --config ../firebase.json emulators:exec --project demo-xfree-studio-rules --only firestore \"npm run test:rules\"",
     "audit": "npm audit --audit-level=high",
     "test:coverage": "node --experimental-test-coverage --import tsx --test tests/*.test.ts",
-    "test:e2e": "node e2e/run.mjs"
+    "test:e2e": "node e2e/run.mjs",
+    "test:smoke": "node e2e/smoke.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

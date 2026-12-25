@@ -258,7 +258,10 @@ try {
   report.cacheRecovery = true;
   console.log('PASS  damaged cache detected and recovered: missing file re-downloaded and integrity verified');
 
-  // 4. On-device mode: the router selects the installed ONNX model.
+  // 4. On-device mode on the WASM CPU backend (a software WebGPU adapter on
+  //    the runner is too slow for generation; the device select sets this).
+  await page.select('.onnx-panel select[aria-label="ONNX device"]', 'wasm');
+  report.promptDevice = 'wasm';
   await page.select('.studio-ai-controls select', 'On-device');
   await page.evaluate(() => {
     const checkbox = document.querySelector('.studio-ai-consent input');

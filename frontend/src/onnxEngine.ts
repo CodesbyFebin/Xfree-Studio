@@ -48,19 +48,41 @@ export function preferredOnnxDevice(capability: OnnxCapability): OnnxDevice | nu
   return capability.webgpu ? 'webgpu' : 'wasm';
 }
 
+export type DevicePreference = 'auto' | 'wasm' | 'webgpu';
+const DEVICE_PREFERENCE_KEY = 'xfree-onnx:device';
+
+export function getDevicePreference(): DevicePreference {
+  if (typeof localStorage === 'undefined') return 'auto';
+  try {
+    const value = localStorage.getItem(DEVICE_PREFERENCE_KEY);
+    return value === 'wasm' || value === 'webgpu' ? value : 'auto';
+  } catch { return 'auto'; }
+}
+
+export function setDevicePreference(preference: DevicePreference): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (preference === 'auto') localStorage.removeItem(DEVICE_PREFERENCE_KEY);
+    else localStorage.setItem(DEVICE_PREFERENCE_KEY, preference);
+  } catch { /* storage unavailable */ }
+}
+
 /**
- * Resolves the device by asking for a real WebGPU adapter. A browser can
- * expose `navigator.gpu` and still fail to create an adapter (headless, no
- * GPU, blocklisted driver); in that case WASM is used.
+ * Resolves the device: an explicit preference wins; otherwise a real WebGPU
+ * adapter is requested. A browser can expose `navigator.gpu` and still fail
+ * to create an adapter, and a software (fallback) adapter is far too slow for
+ * generation — in both cases WASM is used.
  */
 export async function resolveOnnxDevice(scope: unknown = globalThis): Promise<OnnxDevice | null> {
   const capability = onnxCapability(scope);
   if (!capability.wasm) return null;
+  const preference = getDevicePreference();
+  if (preference === 'wasm') return 'wasm';
   if (capability.webgpu) {
     try {
       const gpu = (scope as { navigator?: { gpu?: { requestAdapter?: () => Promise<unknown | null> } } }).navigator?.gpu;
-      const adapter = await gpu?.requestAdapter?.();
-      if (adapter) return 'webgpu';
+      const adapter = await gpu?.requestAdapter?.() as { isFallbackAdapter?: boolean } | null | undefined;
+      if (adapter && !adapter.isFallbackAdapter) return 'webgpu';
     } catch { /* fall through to WASM */ }
   }
   return 'wasm';

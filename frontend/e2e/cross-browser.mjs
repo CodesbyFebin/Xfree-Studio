@@ -43,6 +43,23 @@ async function visible(page, selector, timeout = 20000) {
   try { await page.locator(selector).first().waitFor({ state: 'visible', timeout }); return true; } catch { return false; }
 }
 
+// Opens the Projects tab and waits for the workspace; retries the click when
+// the first click lands before React has attached its handlers.
+async function openProjects(page) {
+  await visible(page, '.rail-menu');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.locator('.rail-menu button', { hasText: 'PROJECTS' }).click({ timeout: 15000 });
+    if (await visible(page, '.studio-shell', 10000)) return true;
+  }
+  return false;
+}
+
+// Waits until the policy strip has rendered its text, then returns that text.
+async function policyText(page) {
+  await page.waitForFunction(() => (document.querySelector('.policy-strip')?.textContent || '').includes('Cloud policy'), { timeout: 30000 });
+  return page.locator('.policy-strip').first().textContent();
+}
+
 const results = [];
 let failures = 0;
 for (const [name, launch] of Object.entries(engines)) {
@@ -63,9 +80,8 @@ for (const [name, launch] of Object.entries(engines)) {
 
     const checks = [];
     checks.push(['studio shell loads', await visible(page, '.rail-menu')]);
-    await page.locator('.rail-menu button', { hasText: 'PROJECTS' }).click();
-    checks.push(['projects workspace opens', await visible(page, '.studio-shell')]);
-    checks.push(['cloud policy starts closed', /Cloud policy: closed/.test(await page.locator('.policy-strip').first().innerText())]);
+    checks.push(['projects workspace opens', await openProjects(page)]);
+    checks.push(['cloud policy starts closed', /Cloud policy: closed/.test((await policyText(page)) || '')]);
 
     const manifest = await page.evaluate(async () => {
       const href = document.querySelector('link[rel="manifest"]')?.getAttribute('href');
@@ -98,7 +114,7 @@ for (const [name, launch] of Object.entries(engines)) {
     }
 
     const before = requests.length;
-    await page.locator('.rail-menu button', { hasText: 'PROJECTS' }).click();
+    await openProjects(page);
     await page.locator('#studio-ai-prompt').fill('my github password is hunter2');
     await page.locator('.studio-ai-consent input').first().check();
     await page.locator('.studio-ai-controls button').click();

@@ -15,7 +15,7 @@ export function join(labels: readonly PrivacyLabel[]): PrivacyLabel {
 }
 export function route(input: string, label: PrivacyLabel, choice: InferenceChoice): RoutingTrace {
   // Detection can only promote restrictions; INTERNAL has no declassification path in this MVP.
-  const detected = /LOCAL_ONLY|\b\d{3}-\d{2}-\d{4}\b|password\s*[:=]|api[_ -]?key\s*[:=]|-----BEGIN .*PRIVATE KEY-----/i.test(input);
+  const detected = /\bBearer\s+[A-Za-z0-9._~+/-]{8,}|\b(?:access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|authorization|passwd|secret)\s*[:=]|\b(?:ghp_|github_pat_|sk_live_|sk_test_)[A-Za-z0-9_]+|LOCAL_ONLY|\b\d{3}-\d{2}-\d{4}\b|password\s*[:=]|api[_ -]?key\s*[:=]|-----BEGIN .*PRIVATE KEY-----/i.test(input);
   const effective = detected || choice === 'On-device' ? 'LOCAL_ONLY' : label;
   const cloudAllowed = effective === 'PUBLIC';
   const complexity = /\b(search|compare|research|find|tool)\b|\band then\b/i.test(input) || input.length > 800 ? 'MULTI_STEP' : 'DIRECT';

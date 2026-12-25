@@ -116,3 +116,48 @@
 .pwa-update button{border:0;border-radius:8px;padding:7px 12px;background:var(--green);color:#001407;font-size:12px;font-weight:600;white-space:nowrap}
 .pwa-offline{border-style:dashed;color:var(--muted)}
 @media(max-width:760px){.pwa-update{left:12px;right:12px;bottom:12px;transform:none;max-width:none;flex-wrap:wrap}}
+
+/* Fail-closed Remote Config policy strip. */
+.policy-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:12px;line-height:1.5;color:var(--muted)}
+.policy-strip strong{color:var(--text)}
+.policy-strip .policy-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);flex-shrink:0}
+.policy-strip.policy-closed .policy-dot{background:#f5a524;box-shadow:0 0 10px #f5a52488}
+.policy-strip button{margin-left:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:transparent;color:var(--text);font-size:11px}
+.policy-strip button:disabled{opacity:.6}
+
+/* Export safety review tab. */
+.review-area{padding:12px;font-size:12px;color:var(--muted)}
+.review-summary{color:var(--text);margin:0 0 10px}
+.review-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.finding{display:grid;gap:2px;padding:9px 11px;border:1px solid var(--line);border-left-width:3px;border-radius:8px;background:#00f86a08}
+.finding strong{color:var(--text);font-size:12px}
+.finding span{font:11px 'Space Mono',monospace;color:var(--muted)}
+.finding small{color:var(--muted);line-height:1.5}
+.finding-block{border-left-color:#ff5d5d}
+.finding-warn{border-left-color:#f5a524}
+.finding-info{border-left-color:var(--green)}
+.review-approve{margin-top:12px;border:0;border-radius:8px;padding:9px 14px;background:var(--green);color:#001407;font-weight:600;font-size:12px}
+.review-approved{margin-top:12px;color:var(--green)}
+.review-note{display:block;margin-top:12px;color:var(--muted);line-height:1.5}
+
+/* Signed agent receipts. */
+.trust-receipt-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--surface)}
+.trust-receipt-copy{font-size:12px;line-height:1.6;color:var(--muted)}
+.trust-receipt-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.trust-receipt-json pre{max-height:240px;overflow:auto;font-size:11px;white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.trust-receipt-result{margin-top:10px;font-size:12px;display:grid;gap:6px}
+.trust-receipt-result strong{font:700 12px 'Space Mono',monospace}
+.trust-receipt-result ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.trust-receipt-result li{line-height:1.5}
+.trust-receipt-result li em{font-style:normal;font-family:'Space Mono',monospace;font-size:11px}
+.trust-receipt-result .factor-pass b{color:var(--green)}
+.trust-receipt-result .factor-fail b{color:#ff5d5d}
+
+/* Encrypted local vault controls. */
+.vault-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px}
+.vault-controls label{display:grid;gap:4px;font-size:11px;color:var(--muted)}
+.vault-controls input,.vault-controls select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px}
+.vault-controls button{border:0;border-radius:8px;padding:9px 12px;background:var(--green);color:#001407;font-size:12px;font-weight:600}
+.vault-controls button:disabled{opacity:.55}
+.vault-message{margin:8px 0 0;font-size:12px;color:var(--green)}
+.vault-note{display:block;margin-top:8px;font-size:11px;color:var(--muted);line-height:1.5}

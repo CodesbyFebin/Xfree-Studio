@@ -1,3 +1,5 @@
+import { isProjectApproved, reviewProject, type ExportFinding } from './projectSafety';
+
 export type StudioFile = { path: string; content: string };
 export type StudioProject = { name: string; prompt: string; files: StudioFile[]; createdAt: string; version: 1 };
 export type Spec = { requirements: string[]; design: string[]; tasks: string[]; acceptance: string[] };
@@ -61,7 +63,17 @@ export function previewHtml(project: StudioProject): string {
   const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; font-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
   return withAssets.replace(/<head([^>]*)>/i, `<head$1>${policy}`);
 }
-export function exportProject(project: StudioProject): void {
+export type ExportOutcome = { exported: boolean; reason?: 'blocked' | 'approval-required'; findings: ExportFinding[] };
+
+/**
+ * Exports the project as JSON, but only after the safety review passes.
+ * Blocking findings stop the export; warnings (including any service worker)
+ * need an approval bound to the exact file contents.
+ */
+export function exportProject(project: StudioProject): ExportOutcome {
+  const review = reviewProject(project);
+  if (!review.allowed) return { exported: false, reason: 'blocked', findings: review.findings };
+  if (!isProjectApproved(review)) return { exported: false, reason: 'approval-required', findings: review.findings };
   const blob = new Blob([json(project)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -69,4 +81,5 @@ export function exportProject(project: StudioProject): void {
   anchor.download = project.name + '.xfree.json';
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { exported: true, findings: review.findings };
 }

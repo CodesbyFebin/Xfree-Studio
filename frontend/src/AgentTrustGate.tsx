@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { ArrowRight, BadgeCheck, Fingerprint, LockKeyhole, ShieldAlert, ShieldCheck, UserRoundCheck } from 'lucide-react';
 import { evaluateAgentTrust, trustPresets, type AgentTrustInput, type AgentTrustResult, type AgentTrustSignals, type HumanSignal, type RiskLevel, type TrustDecision } from './agentTrust';
 import { emailLogin, loadAgentTrustChecks, logout, saveAgentTrustCheck, watchUser, type SavedAgentTrustCheck } from './firebase';
 import { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
+import { ReplayGuard, createReceipt, generateIssuerKeyPair, verifyReceipt, type ReceiptVerification, type SignedReceipt } from './receipts';
 
 const initialInput: AgentTrustInput = {
   agentName: 'Nova Assistant',
@@ -47,6 +48,12 @@ export function AgentTrustGate() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [history, setHistory] = useState<SavedAgentTrustCheck[]>([]);
+  const [issuer, setIssuer] = useState<{ privateKey: CryptoKey; publicKeyJwk: JsonWebKey; kid: string } | null>(null);
+  const [receipt, setReceipt] = useState<SignedReceipt | null>(null);
+  const [verification, setVerification] = useState<ReceiptVerification | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const replayGuard = useRef(new ReplayGuard('xfree-studio:receipt-replay:v1'));
+  useEffect(() => { let active = true; void generateIssuerKeyPair().then((next) => { if (active) setIssuer(next); }); return () => { active = false; }; }, []);
 
   useEffect(() => watchUser(setUser), []);
   useEffect(() => {
@@ -60,6 +67,31 @@ export function AgentTrustGate() {
   const scoreColor = result.decision === 'ALLOW' ? 'trust-green' : result.decision === 'BLOCK' ? 'trust-red' : 'trust-amber';
   const updateSignal = (key: keyof AgentTrustSignals, checked: boolean) => setInput((current) => ({ ...current, signals: { ...current.signals, [key]: checked } }));
   const runEvaluation = () => { const next = evaluateAgentTrust(input); setResult(next); setMessage(''); };
+  async function issueReceipt() {
+    if (!issuer || receiptBusy) return;
+    setReceiptBusy(true);
+    try {
+      const next = await createReceipt(input, issuer);
+      setReceipt(next); setVerification(null);
+      setMessage('Signed receipt issued for this evaluation. It is valid for 10 minutes.');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not sign the receipt.'); }
+    finally { setReceiptBusy(false); }
+  }
+  async function verifyReceiptNow(candidate: SignedReceipt | null = receipt, consumeNonce = true) {
+    if (!candidate) return;
+    const outcome = await verifyReceipt(candidate, {
+      trustedPublicKeys: issuer ? [issuer.publicKeyJwk] : undefined,
+      seenNonces: replayGuard.current,
+    });
+    setVerification(outcome);
+    if (outcome.valid && consumeNonce) replayGuard.current.consume(candidate.payload.nonce);
+  }
+  async function tamperAndVerify() {
+    if (!receipt) return;
+    const tampered: SignedReceipt = { ...receipt, payload: { ...receipt.payload, decision: receipt.payload.decision === 'ALLOW' ? 'BLOCK' : 'ALLOW' } };
+    const outcome = await verifyReceipt(tampered, { trustedPublicKeys: issuer ? [issuer.publicKeyJwk] : undefined });
+    setVerification(outcome);
+  }
   const loadPreset = (preset: AgentTrustInput) => { setInput(preset); setResult(evaluateAgentTrust(preset)); setMessage(''); };
 
   async function signIn(event: React.FormEvent) {
@@ -129,6 +161,24 @@ export function AgentTrustGate() {
           <div className="trust-card-heading"><div><span className="trust-step">03 / REASONS</span><h2>Show your work</h2></div><span className="trust-weight-label">WEIGHTED SIGNALS</span></div>
           {result.factors.map((factor) => <div className="trust-factor" key={factor.name}><span className={factor.points > 0 ? 'factor-pass' : 'factor-fail'}>{factor.points > 0 ? '+' : '−'}</span><div><strong>{factor.name}</strong><small>{factor.detail}</small></div><b>{factor.points}/{factor.name === 'Issuer credential' || factor.name === 'Request signature' ? 25 : factor.name === 'Delegated scope' ? 20 : factor.name === 'Behavior baseline' || factor.name === 'Firebase App Check' ? 10 : factor.name === 'Human authorization' ? 5 : 5}</b></div>)}
           <div className="trust-appcheck-note"><ShieldCheck size={16}/><span>App Check helps Firebase verify the app instance. Agent identity and user consent still need their own proofs.</span></div>
+        </article>
+
+        <article className="trust-receipt-card">
+          <div className="trust-card-heading"><div><span className="trust-step">05 / SIGNED RECEIPT</span><h2>Prove the decision</h2></div><span className="trust-weight-label">{issuer ? 'ES256 · ' + issuer.kid : 'GENERATING KEY…'}</span></div>
+          <p className="trust-receipt-copy">Signs the inputs, the recomputed score and the decision with an ECDSA P-256 key generated in this browser. Anyone holding the receipt can verify the signature, recompute the policy decision and detect an edited field, an expired receipt or a replayed nonce.</p>
+          <div className="trust-receipt-actions">
+            <button type="button" className="trust-evaluate" disabled={!issuer || receiptBusy} onClick={() => void issueReceipt()}>{receiptBusy ? 'Signing…' : 'Issue signed receipt'}</button>
+            <button type="button" className="trust-signout" disabled={!receipt} onClick={() => void verifyReceiptNow()}>Verify receipt</button>
+            <button type="button" className="trust-signout" disabled={!receipt} onClick={() => void tamperAndVerify()}>Tamper &amp; re-verify</button>
+            <button type="button" className="trust-signout" disabled={!receipt} onClick={() => void verifyReceiptNow(receipt, false)}>Replay attempt</button>
+          </div>
+          {receipt && <details className="trust-receipt-json"><summary>Receipt JSON</summary><pre>{JSON.stringify(receipt, null, 2)}</pre></details>}
+          {verification && <div className={'trust-receipt-result ' + (verification.valid ? 'trust-green' : 'trust-red')} role="status">
+            <strong>{verification.valid ? 'VALID' : 'INVALID'} · issuer {verification.issuerTrust}</strong>
+            <span>{verification.reason}</span>
+            <ul>{verification.checks.map((check) => <li key={check.name} className={check.ok ? 'factor-pass' : 'factor-fail'}><b>{check.ok ? 'PASS' : 'FAIL'}</b> <em>{check.name}</em> — {check.detail}</li>)}</ul>
+          </div>}
+          <small className="trust-retention">The issuer key is generated in this browser and is self-signed: the signature proves integrity, not who the issuer is. A production issuer key would be distributed out of band.</small>
         </article>
 
         <article className="trust-roadmap-card">

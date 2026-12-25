@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { User, ConfirmationResult } from 'firebase/auth';
 import { firebaseEnabled, watchUser, login, logout, emailLogin, sendPhoneCode, uploadProject, downloadProjects } from './firebase';
-import { ArrowRight, Code2, Download, FileCode2, FolderOpen, Play, Save, Sparkles, Workflow } from 'lucide-react';
+import { ArrowRight, Code2, Download, FileCode2, FolderOpen, Play, Save, ShieldAlert, Sparkles, Workflow } from 'lucide-react';
 import { exportProject, generateProject, generateSpec, listProjects, previewHtml, saveProject, type StudioProject } from './studio';
 import { currentCloudModel, generateAIStarter, generateBuildBrief, userFacingAIError, type AIChoice, type InferenceSource } from './ai';
 import type { RoutingTrace } from './privacy';
-import { cloudAIEnabled, starterGenerationEnabled } from './remoteConfig';
+import { approveProject, isProjectApproved, reviewProject } from './projectSafety';
+import { VaultError, decryptVault, deleteVault, encryptVault, loadVault, saveVault, vaultSummary, type VaultEnvelope } from './vault';
+import { cloudAIEnabled, getCloudPolicy, refreshRemotePolicy, starterGenerationEnabled, subscribeCloudPolicy } from './remoteConfig';
 
 export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
   const [prompt, setPrompt] = useState(initialPrompt || 'A minimal developer portfolio with a clear call to action');
   const [project, setProject] = useState<StudioProject | null>(() => listProjects()[0] || null);
   const [file, setFile] = useState('index.html');
-  const [tab, setTab] = useState<'code' | 'spec' | 'preview'>('code');
+  const [tab, setTab] = useState<'code' | 'spec' | 'preview' | 'review'>('code');
   const [message, setMessage] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,13 +31,70 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
   const [aiSource, setAiSource] = useState<InferenceSource | null>(null);
   const [aiTrace, setAiTrace] = useState<RoutingTrace | null>(null);
   const [aiError, setAiError] = useState('');
+  const [vaultInfo, setVaultInfo] = useState<VaultEnvelope | null>(() => loadVault());
+  const [vaultPass, setVaultPass] = useState('');
+  const [vaultDays, setVaultDays] = useState('0');
+  const [vaultBusy, setVaultBusy] = useState(false);
+  const [vaultMessage, setVaultMessage] = useState('');
+  const [policy, setPolicy] = useState(() => getCloudPolicy());
+  const [policyBusy, setPolicyBusy] = useState(false);
   useEffect(() => watchUser(setUser), []);
+  useEffect(() => subscribeCloudPolicy(setPolicy), []);
+  async function storeInVault() {
+    if (vaultBusy) return;
+    const projects = listProjects();
+    if (!projects.length) { setVaultMessage('Save a project in this browser first.'); return; }
+    if (vaultPass.length < 8) { setVaultMessage('Use a passphrase of at least 8 characters.'); return; }
+    setVaultBusy(true);
+    try {
+      const days = Number(vaultDays) || 0;
+      const envelope = await encryptVault(JSON.stringify({ schema: 'xfree-vault-projects/v1', projects }), vaultPass, { retentionDays: days > 0 ? days : null });
+      saveVault(envelope);
+      setVaultInfo(envelope);
+      setVaultPass('');
+      setVaultMessage('Encrypted ' + projects.length + ' project(s) with AES-256-GCM and stored the vault in this browser. The passphrase is not stored.');
+    } catch (error) {
+      setVaultMessage(error instanceof VaultError ? error.message : 'Could not encrypt the vault.');
+    } finally { setVaultBusy(false); }
+  }
+  async function unlockVault() {
+    if (vaultBusy) return;
+    const envelope = vaultInfo;
+    if (!envelope) { setVaultMessage('No vault stored in this browser.'); return; }
+    setVaultBusy(true);
+    try {
+      const plaintext = await decryptVault(envelope, vaultPass);
+      const parsed = JSON.parse(plaintext) as { projects?: unknown };
+      const projects = Array.isArray(parsed.projects) ? parsed.projects as Parameters<typeof saveProject>[0][] : [];
+      for (const item of projects) if (item && typeof item.name === 'string' && Array.isArray(item.files)) saveProject(item);
+      setVaultPass('');
+      if (projects[0]) { setProject(projects[0]); setFile('index.html'); }
+      setVaultMessage('Vault decrypted. ' + projects.length + ' project(s) restored to the local workspace.');
+    } catch (error) {
+      setVaultMessage(error instanceof VaultError ? error.message : 'Could not decrypt the vault.');
+    } finally { setVaultBusy(false); }
+  }
+  function wipeVault() {
+    deleteVault();
+    setVaultInfo(null);
+    setVaultPass('');
+    setVaultMessage('Vault deleted from this browser.');
+  }
+  async function retryPolicy() {
+    setPolicyBusy(true);
+    try {
+      const next = await refreshRemotePolicy();
+      setPolicy(next);
+      setMessage(next.source === 'remote' ? 'Remote Config policy confirmed.' : 'Remote Config policy could not be confirmed; cloud AI stays closed.');
+    } finally { setPolicyBusy(false); }
+  }
   async function cloudAction(action: () => Promise<void>) {
     setBusy(true);
     try { await action(); } catch (e) { setMessage(e instanceof Error ? e.message : 'Cloud action failed'); }
     finally { setBusy(false); }
   }
   const selected = project?.files.find(x => x.path === file);
+  const review = useMemo(() => (project ? reviewProject(project) : null), [project]);
   const spec = useMemo(() => { try { return generateSpec(prompt); } catch { return null; } }, [prompt]);
   function generate() {
     try {
@@ -93,20 +152,31 @@ export function StudioWorkspace({ initialPrompt }: { initialPrompt?: string }) {
         <div className="studio-ai-controls"><label>Inference mode<select value={aiMode} onChange={event => { setAiMode(event.target.value as AIChoice); setAiSource(null); }}><option value="On-device">On-device only</option><option value="Hybrid">Auto · hybrid, local first</option><option value="Cloud">Cloud only · Firebase AI Logic</option></select></label><button type="button" onClick={askGemini} disabled={aiBusy || !aiPrompt.trim() || (aiMode === 'Cloud' && !cloudAIEnabled())}><Sparkles size={16}/>{aiBusy ? 'Asking Gemini…' : 'Generate project brief'}</button></div>
         <label className="studio-ai-consent"><input type="checkbox" checked={aiCloudConsent} disabled={aiBusy} onChange={event => setAiCloudConsent(event.target.checked)} /> Allow this prompt to use Firebase AI Logic cloud if the selected mode needs it.</label>
         <p className="studio-ai-disclosure">{aiMode === 'Cloud' && !aiCloudConsent ? 'Cloud needs your consent for this prompt. No model request will be sent.' : !aiCloudConsent ? 'LOCAL_ONLY privacy gate: no cloud request or fallback is allowed until you check the box. Local mode requires supported Gemini Nano.' : aiMode === 'On-device' ? 'Local-only mode never uses cloud, even when consent is checked.' : aiMode === 'Hybrid' ? 'Hybrid prefers Gemini Nano and may send this prompt to Firebase AI Logic cloud when needed.' : 'Cloud mode sends this prompt to Firebase AI Logic.'}</p>
+        <div className={'policy-strip ' + (policy.cloudAIEnabled ? 'policy-open' : 'policy-closed')} role="status"><span className="policy-dot" aria-hidden="true"/><span><strong>Cloud policy: {policy.cloudAIEnabled ? 'allowed' : 'closed'}</strong> · {policy.reason}{policy.confirmedAt ? ' Confirmed ' + new Date(policy.confirmedAt).toLocaleTimeString() + '.' : ''}</span><button type="button" disabled={policyBusy} onClick={retryPolicy}>{policyBusy ? 'Checking policy…' : 'Retry policy'}</button></div>
         {aiBusy && <p className="studio-ai-status" role="status">Waiting for Firebase AI Logic response…</p>}
         {aiError && <p className="studio-ai-error" role="alert">{aiError}</p>}
         {aiReply && <div className="studio-ai-response" aria-live="polite"><div><strong>Gemini response</strong><span>{aiSource === 'on_device' ? 'Gemini Nano · on-device' : 'Firebase AI Logic · cloud'} · {aiTrace?.latencyMs ?? '—'} ms</span></div><pre>{aiReply}</pre></div>}
         {aiReply && aiTrace && <details className="studio-ai-trace"><summary>Privacy routing trace</summary><pre>{JSON.stringify(aiTrace, null, 2)}</pre></details>}
       </section>
-      <div className="prompt-bar"><details className="cloud-panel"><summary><strong>Firebase Cloud Projects</strong><span>{!firebaseEnabled ? 'Not configured — local only' : user ? 'Signed in: ' + (user.email || 'Google account') : 'Sign in to sync'}</span></summary><div className="cloud-controls">{firebaseEnabled && <button type="button" disabled={busy} onClick={() => cloudAction(user ? logout : login)}>{user ? 'Sign out' : 'Sign in with Google'}</button>}{firebaseEnabled && !user && <div className="firebase-auth-options"><label>Email<input aria-label="Firebase email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input aria-label="Firebase password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button type="button" disabled={busy || !email || password.length < 6} onClick={()=>cloudAction(()=>emailLogin(email,password))}>Email sign in</button><button type="button" disabled={busy || !email || password.length < 6} onClick={()=>cloudAction(()=>emailLogin(email,password,true))}>Create account</button><label>Phone (E.164)<input aria-label="Phone number" type="tel" placeholder="+919876543210" value={phone} onChange={e=>setPhone(e.target.value)}/></label><div id="firebase-phone-recaptcha"/><button type="button" disabled={busy || !/^\+[1-9]\d{7,14}$/.test(phone)} onClick={()=>cloudAction(async()=>{setConfirmation(await sendPhoneCode(phone,'firebase-phone-recaptcha'));setMessage('Verification code sent if the phone number is eligible.');})}>Send SMS code</button>{confirmation && <><label>SMS code<input aria-label="SMS verification code" inputMode="numeric" value={smsCode} onChange={e=>setSmsCode(e.target.value)}/></label><button type="button" disabled={busy || !smsCode} onClick={()=>cloudAction(async()=>{await confirmation.confirm(smsCode);setConfirmation(null);setSmsCode('');})}>Verify phone</button></>}</div>}{user && <><button type="button" disabled={busy || !project} onClick={() => cloudAction(async () => { if (project) { await uploadProject(user, project); setMessage('Saved privately to Firestore.'); } })}>Save to cloud</button><button type="button" disabled={busy} onClick={() => cloudAction(async () => { const items = await downloadProjects(user); if (items[0]) { setProject(items[0]); setFile('index.html'); setMessage('Latest cloud project loaded.'); } else setMessage('No cloud projects yet.'); })}>Load latest</button></>}</div></details><label htmlFor="studio-prompt">Describe your application</label><div className="prompt-controls"><input id="studio-prompt" value={prompt} maxLength={1200} onChange={e => setPrompt(e.target.value)} placeholder="Describe the app to scaffold..." /><button type="button" onClick={generate}><Sparkles size={17}/> Local template</button><button type="button" onClick={generateWithGemini} disabled={aiBusy || !prompt.trim() || !starterGenerationEnabled() || (aiMode === 'Cloud' && !cloudAIEnabled())}><Sparkles size={17}/>{aiBusy ? 'Generating…' : 'Generate with Gemini'}</button></div><label className="studio-ai-consent"><input type="checkbox" checked={starterCloudConsent} disabled={aiBusy} onChange={event => setStarterCloudConsent(event.target.checked)} /> Allow this project description to be sent to Firebase AI Logic cloud if the selected mode requires it.</label><small>After Studio loads, deterministic local template generation, editing, preview, and export work if the connection drops. Gemini generation uses Firebase AI Logic, separate per-prompt cloud consent, and the selected inference mode. Review generated code before running or deploying. {starterGenerationEnabled() ? 'Remote Config: starter generation enabled.' : 'Remote Config: starter generation paused.'}</small></div>
+      <div className="prompt-bar"><details className="cloud-panel vault-panel"><summary><strong>Encrypted local vault</strong><span>{vaultSummary(vaultInfo)}</span></summary><div className="vault-controls"><label>Vault passphrase<input type="password" autoComplete="off" aria-label="Vault passphrase" value={vaultPass} onChange={e => setVaultPass(e.target.value)} placeholder="At least 8 characters" /></label><label>Retention<select aria-label="Vault retention" value={vaultDays} onChange={e => setVaultDays(e.target.value)}><option value="0">No expiry</option><option value="7">Expire after 7 days</option><option value="30">Expire after 30 days</option><option value="90">Expire after 90 days</option></select></label><button type="button" disabled={vaultBusy || !vaultPass} onClick={() => void storeInVault()}>{vaultBusy ? 'Working…' : 'Encrypt saved projects'}</button><button type="button" disabled={vaultBusy || !vaultInfo || !vaultPass} onClick={() => void unlockVault()}>Unlock &amp; restore</button><button type="button" disabled={vaultBusy || !vaultInfo} onClick={wipeVault}>Delete vault</button></div>{vaultMessage && <p className="vault-message" role="status">{vaultMessage}</p>}<small className="vault-note">AES-256-GCM with a PBKDF2-SHA-256 key derived from your passphrase. The passphrase is never stored; a wrong passphrase or any changed byte fails decryption. This protects the vault at rest in this browser only.</small></details><details className="cloud-panel"><summary><strong>Firebase Cloud Projects</strong><span>{!firebaseEnabled ? 'Not configured — local only' : user ? 'Signed in: ' + (user.email || 'Google account') : 'Sign in to sync'}</span></summary><div className="cloud-controls">{firebaseEnabled && <button type="button" disabled={busy} onClick={() => cloudAction(user ? logout : login)}>{user ? 'Sign out' : 'Sign in with Google'}</button>}{firebaseEnabled && !user && <div className="firebase-auth-options"><label>Email<input aria-label="Firebase email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input aria-label="Firebase password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button type="button" disabled={busy || !email || password.length < 6} onClick={()=>cloudAction(()=>emailLogin(email,password))}>Email sign in</button><button type="button" disabled={busy || !email || password.length < 6} onClick={()=>cloudAction(()=>emailLogin(email,password,true))}>Create account</button><label>Phone (E.164)<input aria-label="Phone number" type="tel" placeholder="+919876543210" value={phone} onChange={e=>setPhone(e.target.value)}/></label><div id="firebase-phone-recaptcha"/><button type="button" disabled={busy || !/^\+[1-9]\d{7,14}$/.test(phone)} onClick={()=>cloudAction(async()=>{setConfirmation(await sendPhoneCode(phone,'firebase-phone-recaptcha'));setMessage('Verification code sent if the phone number is eligible.');})}>Send SMS code</button>{confirmation && <><label>SMS code<input aria-label="SMS verification code" inputMode="numeric" value={smsCode} onChange={e=>setSmsCode(e.target.value)}/></label><button type="button" disabled={busy || !smsCode} onClick={()=>cloudAction(async()=>{await confirmation.confirm(smsCode);setConfirmation(null);setSmsCode('');})}>Verify phone</button></>}</div>}{user && <><button type="button" disabled={busy || !project} onClick={() => cloudAction(async () => { if (project) { await uploadProject(user, project); setMessage('Saved privately to Firestore.'); } })}>Save to cloud</button><button type="button" disabled={busy} onClick={() => cloudAction(async () => { const items = await downloadProjects(user); if (items[0]) { setProject(items[0]); setFile('index.html'); setMessage('Latest cloud project loaded.'); } else setMessage('No cloud projects yet.'); })}>Load latest</button></>}</div></details><label htmlFor="studio-prompt">Describe your application</label><div className="prompt-controls"><input id="studio-prompt" value={prompt} maxLength={1200} onChange={e => setPrompt(e.target.value)} placeholder="Describe the app to scaffold..." /><button type="button" onClick={generate}><Sparkles size={17}/> Local template</button><button type="button" onClick={generateWithGemini} disabled={aiBusy || !prompt.trim() || !starterGenerationEnabled() || (aiMode === 'Cloud' && !cloudAIEnabled())}><Sparkles size={17}/>{aiBusy ? 'Generating…' : 'Generate with Gemini'}</button></div><label className="studio-ai-consent"><input type="checkbox" checked={starterCloudConsent} disabled={aiBusy} onChange={event => setStarterCloudConsent(event.target.checked)} /> Allow this project description to be sent to Firebase AI Logic cloud if the selected mode requires it.</label><small>After Studio loads, deterministic local template generation, editing, preview, and export work if the connection drops. Gemini generation uses Firebase AI Logic, separate per-prompt cloud consent, and the selected inference mode. Review generated code before running or deploying. {starterGenerationEnabled() ? 'Remote Config: starter generation enabled.' : 'Remote Config: starter generation paused.'}</small></div>
       {aiSource && aiTrace && !aiReply && <div className="studio-ai-response" role="status"><div><strong>AI starter inference</strong><span>{aiSource === 'on_device' ? 'Gemini Nano · on-device' : 'Firebase AI Logic · cloud'} · {aiTrace.latencyMs} ms</span></div><details className="studio-ai-trace"><summary>Routing receipt</summary><pre>{JSON.stringify(aiTrace, null, 2)}</pre></details></div>}
     <div className="workspace-grid">
       <aside className="workspace-sidebar"><strong><FolderOpen size={17}/> Project files</strong>{project ? project.files.map(f => <button type="button" key={f.path} className={'file-item ' + (file === f.path ? 'active' : '')} onClick={() => { setFile(f.path); setTab('code'); }}><FileCode2 size={15}/>{f.path}</button>) : <p>Create a starter to begin.</p>}
-      <div className="workspace-actions"><button type="button" disabled={!project} onClick={save}><Save size={15}/> Save</button><button type="button" disabled={!project} onClick={() => project && exportProject(project)}><Download size={15}/> Export JSON</button></div></aside>
+      <div className="workspace-actions"><button type="button" disabled={!project} onClick={save}><Save size={15}/> Save</button><button type="button" disabled={!project || !review || !isProjectApproved(review)} onClick={() => { if (!project) return; const outcome = exportProject(project); setMessage(outcome.exported ? 'Exported. Keep the review findings with the project.' : outcome.reason === 'blocked' ? 'Export blocked: a blocking finding is listed in the Review tab.' : 'Export needs explicit approval in the Review tab first.'); }}><Download size={15}/> Export JSON</button></div></aside>
       <div className="workspace-main">
-        <div className="workspace-tabs"><button type="button" aria-pressed={tab === 'code'} className={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')}><Code2 size={15}/> Code</button><button type="button" aria-pressed={tab === 'spec'} className={tab === 'spec' ? 'active' : ''} onClick={() => setTab('spec')}><Workflow size={15}/> Spec</button><button type="button" aria-pressed={tab === 'preview'} className={tab === 'preview' ? 'active' : ''} onClick={() => setTab('preview')}><Play size={15}/> Preview</button></div>
+        <div className="workspace-tabs"><button type="button" aria-pressed={tab === 'code'} className={tab === 'code' ? 'active' : ''} onClick={() => setTab('code')}><Code2 size={15}/> Code</button><button type="button" aria-pressed={tab === 'spec'} className={tab === 'spec' ? 'active' : ''} onClick={() => setTab('spec')}><Workflow size={15}/> Spec</button><button type="button" aria-pressed={tab === 'preview'} className={tab === 'preview' ? 'active' : ''} onClick={() => setTab('preview')}><Play size={15}/> Preview</button><button type="button" aria-pressed={tab === 'review'} className={tab === 'review' ? 'active' : ''} onClick={() => setTab('review')}><ShieldAlert size={15}/> Review{review?.requiresApproval && !isProjectApproved(review) ? ' ·' : ''}</button></div>
         {tab === 'code' && <div className="editor-area"><div className="editor-caption">{selected?.path || 'No file selected'} · Editable source</div><textarea spellCheck={false} aria-label="Source code editor" value={selected?.content || ''} onChange={e => edit(e.target.value)} disabled={!selected} /></div>}
         {tab === 'spec' && <div className="spec-area">{spec && Object.entries(spec).map(([name, items]) => <div key={name}><h3>{name}</h3>{items.map(item => <p key={item}><ArrowRight size={13}/>{item}</p>)}</div>)}</div>}
+        {tab === 'review' && <div className="review-area" aria-live="polite">
+          {!review ? <p>Generate a project first.</p> : <>
+            <p className="review-summary">{review.findings.length === 0 ? 'No findings: no service worker and no flagged patterns in the generated files.' : review.findings.length + ' finding(s). ' + (review.allowed ? (review.requiresApproval ? 'Warnings need your approval before export.' : 'Nothing blocks export.') : 'Blocking findings prevent export.')}</p>
+            <ul className="review-list">{review.findings.map((finding, index) => <li key={finding.rule + index} className={'finding finding-' + finding.severity}><strong>{finding.file}</strong><span>{finding.rule} · {finding.severity}</span><small>{finding.detail}</small></li>)}</ul>
+            {review.requiresApproval && (isProjectApproved(review)
+              ? <p className="review-approved" role="status">Approved for export at fingerprint {review.fingerprint}. Editing any file revokes this approval.</p>
+              : <button type="button" className="review-approve" onClick={() => { approveProject(review); setMessage('Export approved for this exact file content.'); }}>Approve this exact content for export</button>)}
+            <small className="review-note">The preview runs in a sandboxed iframe with no network access. A service worker cannot install there; it only runs if you host the exported project over HTTPS.</small>
+          </>}
+        </div>}
         {tab === 'preview' && <div className="preview-area">{project ? <iframe title="Generated app preview" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={previewHtml(project)} /> : <p>Generate a project first.</p>}<small>Isolated preview blocks network requests, same-origin access, forms, and popups. Service workers cannot install inside this iframe; serve exported PWA files over HTTPS to verify installability.</small></div>}
       </div>
     </div>

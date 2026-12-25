@@ -31,7 +31,7 @@ export function Landing({ openStudio, openTrust }: HomeProps) {
 
   return <div className="home-hud">
     <header className="home-header">
-      <a className="home-brand" href="/" aria-label="XFree home"><img src="/x-logo-cutout.png" alt=""/><span>XFree<small>SIMPLE · OPEN · FREE</small></span></a>
+      <a className="home-brand" href="/"><img src="/x-logo-cutout.png" alt=""/><span>XFree<small aria-hidden="true">SIMPLE · OPEN · FREE</small></span></a>
       <label className="home-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){if(results[0])launch(results[0]);else openStudio(query);}}} placeholder="Search XFree Studio…" aria-label="Search XFree Studio"/>{query&&<button type="button" aria-label="Clear search" onClick={()=>setQuery('')}><X size={15}/></button>}</label>
       <button className="home-open" onClick={()=>openStudio()}>Open Studio <ArrowRight size={16}/></button>
       <button className="home-menu-button" aria-label="Open navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(!menuOpen)}>{menuOpen?<X size={20}/>:<Menu size={20}/>}</button>
@@ -72,6 +72,6 @@ export function Landing({ openStudio, openTrust }: HomeProps) {
       <section className="home-library" aria-labelledby="home-library-title"><div className="home-eyebrow">THE XFREE FIELD GUIDE</div><h2 id="home-library-title">Explore XFree Studio, features, and practical guides.</h2><p>Clear answers about Gemini, privacy modes, project starters, and agent trust—grounded in what the app currently does.</p><div className="home-library-grid">{SEO_PAGES.map(page=><a key={page.path} href={page.path}><span>{page.eyebrow.split(' · ')[0]}</span><strong>{page.h1}</strong><small>{page.description}</small><i>Read the guide <ArrowRight size={14}/></i></a>)}</div></section>
     </main>
 
-    <footer className="home-footer"><a className="home-brand" href="/" aria-label="XFree home"><img src="/x-logo-cutout.png" alt=""/><span>XFree<small>SIMPLE · OPEN · FREE</small></span></a><div><strong>ROOT ACCESS FOR EVERYONE</strong><small>DEVICE FIRST. CLOUD WHEN YOU CHOOSE.</small></div><a className="home-github" href="https://github.com/CodesbyFebin/Xfree-Studio" target="_blank" rel="noopener noreferrer">GitHub repository ↗</a><button className="home-open" onClick={()=>openStudio()}>Open Studio <ArrowRight size={16}/></button></footer>
+    <footer className="home-footer"><a className="home-brand" href="/"><img src="/x-logo-cutout.png" alt=""/><span>XFree<small aria-hidden="true">SIMPLE · OPEN · FREE</small></span></a><div><strong>ROOT ACCESS FOR EVERYONE</strong><small>DEVICE FIRST. CLOUD WHEN YOU CHOOSE.</small></div><a className="home-github" href="https://github.com/CodesbyFebin/Xfree-Studio" target="_blank" rel="noopener noreferrer">GitHub repository ↗</a><button className="home-open" onClick={()=>openStudio()}>Open Studio <ArrowRight size={16}/></button></footer>
   </div>;
 }

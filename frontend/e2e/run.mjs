@@ -11,6 +11,8 @@
 //   4. the Remote Config cloud policy starts closed when no policy is confirmed
 //   5. a prompt containing a credential, with cloud consent on, produces no
 //      network request to any cloud AI host
+//   6. a signed agent receipt verifies in Web Crypto and tampering is detected
+//   7. the encrypted vault encrypts and restores projects without storing the passphrase
 //
 // Check 5 proves "no request left the browser" in this build (no Firebase
 // config, fail-closed policy). The routing decision itself is unit-tested in
@@ -69,6 +71,23 @@ async function check(name, fn) {
     results.push({ name, ok: false });
     console.log(`FAIL  ${name}\n      ${error instanceof Error ? error.message : String(error)}`);
   }
+}
+
+async function clickButtonByText(page, text) {
+  const clicked = await page.evaluate((needle) => {
+    const button = [...document.querySelectorAll('button')].find((element) => (element.textContent || '').includes(needle) && !element.disabled);
+    if (button instanceof HTMLElement) { button.click(); return true; }
+    return false;
+  }, text);
+  if (!clicked) throw new Error(`no enabled button containing "${text}"`);
+}
+
+async function waitForText(page, selector, pattern, timeout = 20000) {
+  await page.waitForFunction(
+    (sel, source) => new RegExp(source).test(document.querySelector(sel)?.textContent || ''),
+    { timeout },
+    selector, pattern,
+  );
 }
 
 async function openStudio(page) {
@@ -151,6 +170,54 @@ try {
     const after = await page.evaluate(() => caches.keys());
     if (after.includes('xfree-studio-shell-feedfacecafe') === false) throw new Error(`new cache missing: ${after.join(',')}`);
     if (after.some((key) => before.includes(key))) throw new Error(`old cache still present: ${after.join(',')}`);
+  });
+
+  await check('a signed agent receipt verifies in the browser and tampering is detected', async () => {
+    const trustPage = await browser.newPage();
+    await trustPage.setViewport({ width: 1280, height: 900 });
+    await trustPage.goto(`${base}/studio`, { waitUntil: 'networkidle2', timeout: 60000 });
+    await trustPage.evaluate(() => {
+      const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'KNOW YOUR AGENT');
+      if (button instanceof HTMLElement) button.click();
+    });
+    await trustPage.waitForSelector('.trust-gate', { timeout: 20000 });
+    await trustPage.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.includes('Issue signed receipt') && !b.disabled), { timeout: 20000 });
+    await clickButtonByText(trustPage, 'Issue signed receipt');
+    await trustPage.waitForSelector('.trust-receipt-json', { timeout: 15000 });
+    await clickButtonByText(trustPage, 'Verify receipt');
+    await waitForText(trustPage, '.trust-receipt-result', 'VALID');
+    const checks = await trustPage.$eval('.trust-receipt-result', (element) => element.textContent || '');
+    for (const name of ['schema', 'signature', 'issuer', 'policy', 'expiry', 'replay']) {
+      if (!checks.includes(name)) throw new Error(`receipt check "${name}" missing from the result`);
+    }
+    await clickButtonByText(trustPage, 'Tamper & re-verify');
+    await waitForText(trustPage, '.trust-receipt-result', 'INVALID');
+    const tampered = await trustPage.$eval('.trust-receipt-result', (element) => element.textContent || '');
+    if (!/FAIL\s*signature/i.test(tampered)) throw new Error('tampering was not reported as a signature failure');
+    await trustPage.close();
+  });
+
+  await check('the encrypted vault encrypts and restores saved projects in the browser', async () => {
+    const vaultPage = await browser.newPage();
+    await vaultPage.setViewport({ width: 1280, height: 900 });
+    await vaultPage.goto(`${base}/studio`, { waitUntil: 'networkidle2', timeout: 60000 });
+    await openStudio(vaultPage);
+    await clickButtonByText(vaultPage, 'Local template');
+    await clickButtonByText(vaultPage, 'Save');
+    await vaultPage.evaluate(() => { document.querySelector('.vault-panel summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    await vaultPage.waitForSelector('.vault-panel input[aria-label="Vault passphrase"]', { timeout: 10000 });
+    await vaultPage.type('.vault-panel input[aria-label="Vault passphrase"]', 'browser vault passphrase');
+    await clickButtonByText(vaultPage, 'Encrypt saved projects');
+    await waitForText(vaultPage, '.vault-message', 'Encrypted');
+    const stored = await vaultPage.evaluate(() => localStorage.getItem('xfree-studio:vault:v1') || '');
+    if (!stored.includes('xfree-vault/v1')) throw new Error('vault envelope was not stored');
+    if (stored.includes('browser vault passphrase')) throw new Error('the passphrase was stored in localStorage');
+    // The passphrase field is cleared after encrypting, so type it again to unlock.
+    await vaultPage.type('.vault-panel input[aria-label="Vault passphrase"]', 'browser vault passphrase');
+    await clickButtonByText(vaultPage, 'Unlock & restore');
+    await waitForText(vaultPage, '.vault-message', 'Vault decrypted');
+    await clickButtonByText(vaultPage, 'Delete vault');
+    await vaultPage.close();
   });
 
   await check('the manifest is linked and parses', async () => {

@@ -17,6 +17,8 @@ export type OnnxModelSpec = {
   family: string;
   role: string;
   approxSizeMb: number;
+  /** Weight file variant downloaded by Transformers.js (dtype option). */
+  dtype: 'q4' | 'q4f16';
   license: string;
   licenseUrl: string;
   contextTokens: number;
@@ -27,10 +29,11 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
   {
     "id": "onnx-community/Qwen2.5-0.5B-Instruct",
     "revision": "22942cb7d7ba4cc81bb4673549ca4d4614469b5e",
-    "label": "Qwen2.5 0.5B Instruct",
+    "label": "Qwen2.5 0.5B Instruct (q4)",
     "family": "Qwen2.5",
     "role": "Lightweight baseline",
     "approxSizeMb": 756,
+    "dtype": "q4",
     "license": "Apache-2.0",
     "licenseUrl": "https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/blob/22942cb7d7ba4cc81bb4673549ca4d4614469b5e/README.md",
     "contextTokens": 32768,
@@ -65,10 +68,11 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
   {
     "id": "onnx-community/Qwen3-0.6B-ONNX",
     "revision": "79346d370dfae34801d26993fda9ae2372900fd0",
-    "label": "Qwen3 0.6B",
+    "label": "Qwen3 0.6B (q4)",
     "family": "Qwen3",
     "role": "Compact multilingual candidate",
     "approxSizeMb": 885,
+    "dtype": "q4",
     "license": "Apache-2.0",
     "licenseUrl": "https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/blob/79346d370dfae34801d26993fda9ae2372900fd0/README.md",
     "contextTokens": 40960,
@@ -103,18 +107,19 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
   {
     "id": "onnx-community/Qwen3-1.7B-ONNX",
     "revision": "3231b522c6e703b2f9b3cd8ea27426a1289a02f2",
-    "label": "Qwen3 1.7B",
+    "label": "Qwen3 1.7B (q4f16)",
     "family": "Qwen3",
     "role": "Multilingual quality candidate",
-    "approxSizeMb": 2056,
+    "approxSizeMb": 1360,
+    "dtype": "q4f16",
     "license": "Apache-2.0",
     "licenseUrl": "https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/blob/3231b522c6e703b2f9b3cd8ea27426a1289a02f2/README.md",
     "contextTokens": 40960,
     "files": [
       {
-        "path": "onnx/model_q4.onnx",
-        "size": 2147212861,
-        "sha256": "3763020b62164be3d9c31dc6b15aa042052f5a9da846e991f6c45e0f1a6dced7"
+        "path": "onnx/model_q4f16.onnx",
+        "size": 1426069098,
+        "sha256": "fb85b44defdf43ace50c7a4937127e889b9f8a0483eb87a6c4151a815c5da3b5"
       },
       {
         "path": "config.json",

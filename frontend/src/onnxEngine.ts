@@ -112,7 +112,7 @@ async function getGenerator(modelId: string, device: OnnxDevice, onProgress?: (f
     pipelineCache.set(key, (async () => {
       const { pipeline } = await loadRuntime();
       return pipeline('text-generation', spec.id, {
-        dtype: 'q4',
+        dtype: spec.dtype,
         device,
         // Pinned revision: the files that are fetched are the ones whose
         // hashes are listed in the registry.

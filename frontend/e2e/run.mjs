@@ -91,12 +91,20 @@ async function waitForText(page, selector, pattern, timeout = 20000) {
 }
 
 async function openStudio(page) {
-  // The workspace lives in the Projects tab of the Studio shell.
-  await page.evaluate(() => {
-    const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
-    if (button instanceof HTMLElement) button.click();
-  });
-  await page.waitForSelector('.studio-shell', { timeout: 20000 });
+  // The workspace lives in the Projects tab of the Studio shell. Retry the
+  // click: it can land before React has attached its handlers.
+  await page.waitForSelector('.rail-menu', { timeout: 20000 });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
+      if (button instanceof HTMLElement) button.click();
+    });
+    try {
+      await page.waitForSelector('.studio-shell', { timeout: 10000 });
+      return;
+    } catch { /* try again */ }
+  }
+  throw new Error('workspace did not open after three clicks');
 }
 
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });

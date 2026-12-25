@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build && node scripts/prerender-seo.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/prerender-seo.mjs && node scripts/build-sw.mjs",
     "mobile:sync": "npm run build && cap sync",
     "mobile:android": "cap open android",
     "mobile:ios": "cap open ios",

@@ -110,3 +110,9 @@
   .right-rail>.inference-panel,.right-rail>.perks,.right-rail>.voice-card{display:none}
   .history-panel{max-height:340px}
 }
+
+/* Offline / update banner (service worker shell). */
+.pwa-update{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:12px;max-width:min(92vw,620px);padding:10px 14px;border:1px solid var(--green);border-radius:12px;background:var(--bg);color:var(--text);font-size:12px;line-height:1.5;box-shadow:0 0 25px #00f86a22}
+.pwa-update button{border:0;border-radius:8px;padding:7px 12px;background:var(--green);color:#001407;font-size:12px;font-weight:600;white-space:nowrap}
+.pwa-offline{border-style:dashed;color:var(--muted)}
+@media(max-width:760px){.pwa-update{left:12px;right:12px;bottom:12px;transform:none;max-width:none;flex-wrap:wrap}}

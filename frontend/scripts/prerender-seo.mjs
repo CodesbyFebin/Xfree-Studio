@@ -7,7 +7,11 @@ import { createServer } from 'vite';
 const root = process.cwd();
 const dist = path.join(root, 'dist');
 const site = 'https://xfree-studio.web.app';
-const vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+// optimizeDeps.noDiscovery keeps the dependency pre-bundler out of this
+// short-lived server: it is only used for two SSR renders, and a scan still
+// running when the server closes printed esbuild "server is being closed"
+// errors at the end of the build. SSR externalizes dependencies anyway.
+const vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 try {
   const [{ SEO_PAGES, SeoPageView }, { Landing }] = await Promise.all([
     vite.ssrLoadModule('/src/seoPages.tsx'),

@@ -1,0 +1,44 @@
+{
+  "id": "/studio",
+  "name": "XFree Studio — Local-first AI project workspace",
+  "short_name": "XFree Studio",
+  "description": "Plan, build and edit project starters in the browser. The workspace shell opens offline; AI inference still needs a supported engine.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/studio",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
+  "orientation": "any",
+  "background_color": "#050a07",
+  "theme_color": "#050a07",
+  "categories": [
+    "developer",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

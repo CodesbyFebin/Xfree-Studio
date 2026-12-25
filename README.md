@@ -23,7 +23,7 @@ The app requires fresh, explicit consent before each cloud-eligible prompt. With
 
 ## Network and local workspace boundaries
 
-The Studio shell requires a network connection to load. After the page has loaded, deterministic local starter generation, file editing, preview, and JSON export work if the connection drops. A cold offline reload fails because the app shell is not cached by a service worker. This describes local workspace behavior only; AI inference is not claimed to work offline.
+The Studio shell is an installable PWA. After the first online visit, a service worker caches the app shell (HTML, hashed JS/CSS, manifest and icons) in a versioned cache, so a cold reload of `/studio` works with no connection. Deterministic local starter generation, file editing, preview, and JSON export work offline. AI inference does not: a cloud request needs the network and fails while offline, and the app shows an offline notice. The service worker only intercepts same-origin GET requests and never caches Firebase AI Logic, Firestore, App Check or other cross-origin calls, `/v1/`, `/api/`, `/health`, or requests carrying an `Authorization` header. See [docs/PWA.md](docs/PWA.md).
 
 ## Firebase AI Logic at runtime
 
@@ -59,7 +59,7 @@ Successful build briefs can be reopened from the History panel. The app stores t
 ## Project boundaries
 
 - The AI produces a written project brief. The starter builder uses local templates; it does not claim that Gemini generated or ran those files.
-- On-device Gemini Nano was not demonstrated. The app shell does not cold-load offline; local starter actions work only after the page is loaded and the network drops. Tests with `gemini-3.8-flash` timed out, so the current default is `gemini-3.5-flash-lite`; free-tier quotas apply. Device inference also depends on supported desktop Chrome, browser settings, and a locally available model. See [the Firebase hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
+- On-device Gemini Nano was not demonstrated. After one online visit the app shell cold-loads offline from the service-worker cache, and local starter actions keep working; AI inference still needs a connection. Tests with `gemini-3.8-flash` timed out, so the current default is `gemini-3.5-flash-lite`; free-tier quotas apply. Device inference also depends on supported desktop Chrome, browser settings, and a locally available model. See [the Firebase hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
 - The separate `backend/` Rust workspace and `deploy/` files are experimental, are not called by the Firebase AI Logic path, and are not part of the Web/Chrome demo.
 - Search metadata and prerendered pages improve crawlability but do not guarantee rankings.
 
@@ -76,7 +76,7 @@ Successful build briefs can be reopened from the History panel. The app stores t
 
 **Does Xfree Studio always run Gemini Nano?** No. Hybrid mode prefers Gemini Nano when available and Firebase AI Logic reports which source answered. Cloud fallback requires per-prompt consent. Successful on-device Gemini Nano inference has not yet been verified for this project.
 
-**Does the app load offline?** No. The app shell needs a network connection on first load. After it is loaded, local starter editing, preview, and export can continue if the connection drops.
+**Does the app load offline?** After the first online visit, yes for the app shell and the local workspace. A service worker caches the shell in a versioned cache, so a cold reload works with no connection and an update prompt appears when a new build is available. AI inference is not available offline. The very first visit still needs a network connection.
 
 **Where is inference history stored?** In the current browser's local storage. It is not sent to Firebase or synced across devices.
 

@@ -23,6 +23,8 @@ type InstallRequest = { id: number; type: 'install'; modelId: string; revision: 
 type GenerateRequest = {
   id: number; type: 'generate'; modelId: string; revision: string; dtype: string; device: Device;
   prompt: string; instruction?: string; maxNewTokens: number; contextTokens: number;
+  /** Abort when the first token has not arrived within this many milliseconds. */
+  firstTokenTimeoutMs?: number;
 };
 type AbortRequest = { id: number; type: 'abort'; targetId: number };
 type DisposeRequest = { id: number; type: 'dispose'; modelId?: string };
@@ -143,6 +145,12 @@ async function handleGenerate(request: GenerateRequest) {
   const isAborted = () => [Boolean(aborted.get(request.id))];
   const abortCriteria = Object.assign(isAborted, { _call: isAborted });
   activeGenerations.set(request.id, request.id);
+  let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+  if (request.firstTokenTimeoutMs) {
+    timeoutTimer = setTimeout(() => {
+      if (firstTokenMs === null) aborted.set(request.id, true);
+    }, request.firstTokenTimeoutMs);
+  }
   try {
     const output = await generator(prompt, {
       max_new_tokens: request.maxNewTokens,
@@ -167,6 +175,7 @@ async function handleGenerate(request: GenerateRequest) {
       modelId: request.modelId,
     });
   } finally {
+    if (timeoutTimer) clearTimeout(timeoutTimer);
     activeGenerations.delete(request.id);
     aborted.delete(request.id);
   }

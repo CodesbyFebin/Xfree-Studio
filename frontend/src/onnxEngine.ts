@@ -73,6 +73,8 @@ export function maxNewTokensFor(device: OnnxDevice): number {
 
 /** Prompt token budget handed to the worker's tokenizer-aware truncation. */
 export const CONTEXT_TOKEN_BUDGET = 3072;
+/** How long a WebGPU generation may take to produce its first token before the WASM fallback runs. */
+export const FIRST_TOKEN_TIMEOUT_MS = 90000;
 
 export type ModelEligibility = { eligible: boolean; reason?: string };
 
@@ -345,15 +347,22 @@ export async function generateOnnxBriefStream(options: OnnxBriefOptions): Promis
     if (worker) worker.postMessage({ id: nextRequestId++, type: 'abort', targetId: requestId } as WorkerRequest);
   };
   options.signal?.addEventListener('abort', onAbort, { once: true });
+  const run = (targetDevice: OnnxDevice, firstTokenTimeoutMs?: number) => callWorker(
+    {
+      type: 'generate', modelId, revision: spec.revision, dtype: spec.dtype, device: targetDevice,
+      prompt: options.idea, instruction: options.instruction,
+      maxNewTokens: maxNewTokensFor(targetDevice), contextTokens: CONTEXT_TOKEN_BUDGET,
+      ...(firstTokenTimeoutMs ? { firstTokenTimeoutMs } : {}),
+    },
+    { onProgress: options.onProgress, onToken: options.onToken },
+  );
   try {
-    const result = await callWorker(
-      {
-        type: 'generate', modelId, revision: spec.revision, dtype: spec.dtype, device,
-        prompt: options.idea, instruction: options.instruction,
-        maxNewTokens: maxNewTokensFor(device), contextTokens: CONTEXT_TOKEN_BUDGET,
-      },
-      { onProgress: options.onProgress, onToken: options.onToken },
-    );
+    let result = await run(device, device === 'webgpu' ? FIRST_TOKEN_TIMEOUT_MS : undefined);
+    // A software WebGPU adapter can accept a session and then stall: if no
+    // token arrived in time, retry once on the WASM CPU backend.
+    if (device === 'webgpu' && result.firstTokenMs === null && result.aborted) {
+      result = await run('wasm');
+    }
     const rawText = String(result.text ?? '');
     const text = stripReasoning(rawText);
     const aborted = Boolean(result.aborted);

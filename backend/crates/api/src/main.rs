@@ -42,7 +42,10 @@ const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(60);
 impl AppState {
     /// Records one request for `key`. Returns false when the window is full.
     fn take_rate_slot(&self, key: u64) -> bool {
-        let mut guard = self.rate.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut guard = self
+            .rate
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let now = Instant::now();
         let entry = guard.entry(key).or_insert((now, 0));
         if now.duration_since(entry.0) >= RATE_LIMIT_WINDOW {
@@ -327,7 +330,10 @@ async fn main() {
     // Optional rotation: XFREE_API_TOKEN_PREVIOUS is accepted alongside the
     // current token until every client has moved to the new one.
     let mut api_tokens = vec![current_token];
-    let previous_token = env::var("XFREE_API_TOKEN_PREVIOUS").unwrap_or_default().trim().to_string();
+    let previous_token = env::var("XFREE_API_TOKEN_PREVIOUS")
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     if !previous_token.is_empty() {
         if previous_token.len() < MIN_API_TOKEN_LEN {
             eprintln!(
@@ -409,7 +415,10 @@ mod tests {
             assert!(state.take_rate_slot(7));
         }
         assert!(!state.take_rate_slot(7));
-        assert!(state.take_rate_slot(8), "another token keeps its own budget");
+        assert!(
+            state.take_rate_slot(8),
+            "another token keeps its own budget"
+        );
     }
 
     #[test]

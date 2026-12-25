@@ -1,15 +1,18 @@
 // Real ONNX local inference benchmark in headless Chrome (Transformers.js +
-// ONNX Runtime Web).
+// ONNX Runtime Web, inference in a dedicated Web Worker).
 //
 // Run: npm run build && ONNX_MODEL=<hf id> npm run test:onnx-benchmark
 //
 // Flow: open the Studio, pick the model in the Local ONNX models panel,
-// download it through the app's own button, verify the cached files against
-// the pinned SHA-256 hashes, then use On-device mode (the router picks the
-// installed ONNX model) for held-out prompts: English, Malayalam, and an
-// English prompt with the browser set offline. While each prompt runs the
-// script samples the DOM for streamed text, and it records every network
-// request so that no request can reach a cloud AI host.
+// simulate an interrupted install (stale flag + corrupt cache entry) and check
+// the startup cleanup, download the model through the app's own button
+// (transactional install + integrity verification), damage one cached file and
+// re-install to prove recovery, then run held-out prompts in On-device mode:
+// English, Malayalam, and an English prompt with the browser offline. During
+// each prompt the script samples the DOM for streamed text and measures the
+// longest main-thread gap (the UI must stay responsive while the worker
+// generates) and records every network request so no request can reach a
+// cloud AI host.
 //
 // Results go to e2e/onnx-benchmark.json.
 
@@ -36,8 +39,6 @@ const server = http.createServer((req, res) => {
   let file = path.join(dist, decodeURIComponent(url.pathname));
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file)) file = path.join(dist, 'index.html');
-  // COOP/COEP make SharedArrayBuffer available so ONNX Runtime can use WASM
-  // threads; without them it runs single-threaded.
   res.writeHead(200, {
     'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
     'Cross-Origin-Opener-Policy': 'same-origin',
@@ -48,9 +49,12 @@ const server = http.createServer((req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-// WASM inference blocks the page's main thread for minutes on a CPU-only
-// runner; raise the CDP protocol timeout so evaluations do not fail at 180 s.
-const browser = await puppeteer.launch({ executablePath, headless: true, protocolTimeout: 1800000, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+// Software WebGPU flags: on a runner without a GPU this may still expose an
+// adapter (SwiftShader). If not, the router falls back to the WASM backend.
+const browser = await puppeteer.launch({
+  executablePath, headless: true, protocolTimeout: 1800000,
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
 const report = { startedAt: new Date().toISOString(), base, model: MODEL_ID, prompts: PROMPTS, results: [], ok: false };
 const diagnostics = { console: [], pageErrors: [], failedRequests: [], crashed: false };
 const requestedUrls = [];
@@ -58,6 +62,17 @@ let failures = 0;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const CLOUD_AI_HOSTS = /(googleapis\.com|firebasevertexai|generativelanguage|firebaseio\.com|cloudfunctions\.net)/i;
+
+async function openPanel(page) {
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
+    if (button instanceof HTMLElement) button.click();
+  });
+  await page.waitForSelector('.studio-shell', { timeout: 30000 });
+  await page.evaluate(() => { document.querySelector('.onnx-panel summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  await page.waitForSelector('.onnx-panel select', { timeout: 20000 });
+  await page.select('.onnx-panel select', MODEL_ID);
+}
 
 async function setPrompt(page, value) {
   await page.evaluate((text) => {
@@ -82,8 +97,14 @@ async function runPrompt(page, label, prompt, { timeout = 900000 } = {}) {
   await setPrompt(page, prompt);
   const requestsBefore = requestedUrls.length;
   const startedAt = Date.now();
+  // Main-thread responsiveness probe: the longest gap between 100 ms ticks.
+  await page.evaluate(() => {
+    const gap = { max: 0, last: performance.now() };
+    window.__gapProbe = gap;
+    window.__gapTimer = setInterval(() => { const now = performance.now(); gap.max = Math.max(gap.max, now - gap.last); gap.last = now; }, 100);
+  });
   await clickGenerate(page);
-  let samples = [];
+  const samples = [];
   let lastLength = -1;
   let done = false;
   while (!done && Date.now() - startedAt < timeout) {
@@ -101,14 +122,14 @@ async function runPrompt(page, label, prompt, { timeout = 900000 } = {}) {
   }
   if (!done) throw new Error(`${label}: timed out after ${timeout} ms`);
   const result = await page.evaluate(() => {
+    clearInterval(window.__gapTimer);
     const response = document.querySelector('.studio-ai-response');
     const pre = response?.querySelector('pre')?.textContent || '';
-    const meta = response?.querySelector('span')?.textContent || '';
     const trace = document.querySelector('.studio-ai-trace pre')?.textContent || '';
     let parsed = null;
     try { parsed = JSON.parse(trace); } catch { /* no trace text */ }
     const memory = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1024 / 1024) : null;
-    return { text: pre, meta, trace: parsed, memoryMb: memory };
+    return { text: pre, trace: parsed, memoryMb: memory, maxGapMs: Math.round(window.__gapProbe?.max || 0) };
   });
   const malayalamChars = (result.text.match(/[\u0D00-\u0D7F]/g) || []).length;
   const entry = {
@@ -122,18 +143,18 @@ async function runPrompt(page, label, prompt, { timeout = 900000 } = {}) {
     tokens: result.trace?.metrics?.tokens ?? null,
     tokensPerSecond: result.trace?.metrics?.tokens && result.trace?.latencyMs ? Number((result.trace.metrics.tokens / (result.trace.latencyMs / 1000)).toFixed(2)) : null,
     wallMs: Date.now() - startedAt,
+    maxMainThreadGapMs: result.maxGapMs,
     characters: result.text.length,
     words: result.text.trim().split(/\s+/).filter(Boolean).length,
     malayalamCharacters: malayalamChars,
     hasHeadings: /Outcome/i.test(result.text) && /MVP/i.test(result.text),
     streamSamples: samples.length,
-    streamedIncrementally: samples.length > 1,
     memoryMb: result.memoryMb,
     cloudRequests: requestedUrls.slice(requestsBefore).filter((url) => CLOUD_AI_HOSTS.test(url)).length,
     sample: result.text.slice(0, 600),
   };
   report.results.push(entry);
-  console.log(`PASS  ${label}: ${entry.latencyMs} ms total, first token ${entry.firstTokenMs ?? '—'} ms, ${entry.tokens ?? '—'} tokens, ${entry.tokensPerSecond ?? '—'} tok/s, lang ${entry.language}, device ${entry.device}, malayalam chars ${entry.malayalamCharacters}, stream samples ${entry.streamSamples}`);
+  console.log(`PASS  ${label}: ${entry.latencyMs} ms total, first token ${entry.firstTokenMs ?? '—'} ms, ${entry.tokens ?? '—'} tokens, ${entry.tokensPerSecond ?? '—'} tok/s, device ${entry.device}, max main-thread gap ${entry.maxMainThreadGapMs} ms, stream samples ${entry.streamSamples}, malayalam chars ${entry.malayalamCharacters}`);
   if (entry.source !== 'on_device') throw new Error(`${label}: expected an on_device source, got ${entry.source}`);
   if (entry.characters < 40) throw new Error(`${label}: response too short (${entry.characters} chars)`);
   if (entry.cloudRequests > 0) throw new Error(`${label}: ${entry.cloudRequests} cloud AI request(s) during a local prompt`);
@@ -143,55 +164,93 @@ async function runPrompt(page, label, prompt, { timeout = 900000 } = {}) {
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900 });
-  page.on('console', (message) => { if (diagnostics.console.length < 60) diagnostics.console.push(`${message.type()}: ${message.text().slice(0, 300)}`); });
+  page.on('console', (message) => { if (diagnostics.console.length < 80) diagnostics.console.push(`${message.type()}: ${message.text().slice(0, 300)}`); });
   page.on('pageerror', (error) => { if (diagnostics.pageErrors.length < 20) diagnostics.pageErrors.push(String(error).slice(0, 400)); });
   page.on('requestfailed', (request) => { if (diagnostics.failedRequests.length < 20) diagnostics.failedRequests.push(`${request.url().slice(0, 160)} ${request.failure()?.errorText || ''}`); });
   page.on('request', (request) => { requestedUrls.push(request.url()); });
   page.on('error', (error) => { diagnostics.crashed = true; diagnostics.pageErrors.push(`CRASH: ${String(error).slice(0, 400)}`); });
 
   await page.goto(`${base}/studio`, { waitUntil: 'networkidle2', timeout: 60000 });
-  await page.evaluate(() => {
-    const button = [...document.querySelectorAll('.rail-menu button')].find((element) => element.textContent?.trim() === 'PROJECTS');
-    if (button instanceof HTMLElement) button.click();
+  report.webgpuAdapter = await page.evaluate(async () => {
+    try { return Boolean(await navigator.gpu?.requestAdapter?.()); } catch { return false; }
   });
-  await page.waitForSelector('.studio-shell', { timeout: 20000 });
+  console.log(`webgpu adapter available: ${report.webgpuAdapter}`);
 
-  // Open the ONNX panel, choose the model, download through the app's button.
-  await page.evaluate(() => { document.querySelector('.onnx-panel summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-  await page.waitForSelector('.onnx-panel select', { timeout: 15000 });
-  const chosen = await page.select('.onnx-panel select', MODEL_ID).catch(() => []);
-  if (!chosen || !chosen.includes(MODEL_ID)) throw new Error(`model ${MODEL_ID} is not in the registry select`);
+  await openPanel(page);
 
+  // 1. Simulated interrupted install: a stale in-progress flag and a corrupt
+  //    cached file. On the next load the app must clean both up.
+  await page.evaluate(async (modelId) => {
+    const cache = await caches.open('transformers-cache');
+    await cache.put(`https://huggingface.co/${modelId}/resolve/0000/config.json`, new Response('corrupt-partial-file'));
+    localStorage.setItem(`xfree-onnx:install:${modelId}`, JSON.stringify({ state: 'in-progress', at: Date.now() }));
+  }, MODEL_ID);
+  await page.reload({ waitUntil: 'networkidle2', timeout: 60000 });
+  await openPanel(page);
+  await page.waitForFunction(() => (document.querySelector('.onnx-panel')?.textContent || '').includes('Cleaned up'), { timeout: 30000 });
+  const cleanup = await page.evaluate(async (modelId) => {
+    const cache = await caches.open('transformers-cache');
+    const keys = (await cache.keys()).filter((request) => request.url.includes(modelId));
+    return { entriesLeft: keys.length, flag: localStorage.getItem(`xfree-onnx:install:${modelId}`), panel: document.querySelector('.onnx-panel')?.textContent?.slice(0, 200) || '' };
+  }, MODEL_ID);
+  report.interruptedInstallCleanup = cleanup;
+  if (cleanup.entriesLeft !== 0 || cleanup.flag !== null) throw new Error(`interrupted-install cleanup failed: ${JSON.stringify(cleanup)}`);
+  console.log('PASS  interrupted install cleanup: stale flag cleared and partial cache entry removed');
+
+  // 2. Explicit download through the app's button: transactional install +
+  //    integrity verification.
   const installStarted = Date.now();
-  const clickedDownload = await page.evaluate(() => {
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model'));
+    return Boolean(button && !button.disabled);
+  }, { timeout: 30000 });
+  await page.evaluate(() => {
     const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model') && !element.disabled);
-    if (button instanceof HTMLButtonElement) { button.click(); return true; }
-    return false;
+    if (button instanceof HTMLButtonElement) button.click();
   });
-  if (!clickedDownload) throw new Error('download button not available');
   await page.waitForFunction(
     () => {
       const text = document.querySelector('.onnx-panel')?.textContent || '';
-      return text.includes('verified (') || text.includes('integrity check failed') || text.includes('Model download failed');
+      return text.includes('verified (') || text.includes('Model download failed') || text.includes('Integrity check failed');
     },
     { timeout: 1200000, polling: 2000 },
   );
   const panelText = await page.evaluate(() => document.querySelector('.onnx-panel')?.textContent || '');
-  if (panelText.includes('Model download failed')) throw new Error((panelText.match(/Model download failed[^.]*/) || ['download failed'])[0].slice(0, 400));
-  if (panelText.includes('integrity check failed')) throw new Error('cached model files do not match the pinned hashes');
+  if (!panelText.includes('verified (')) throw new Error((panelText.match(/Model download failed[^.]*/) || ['download failed'])[0].slice(0, 400));
   report.installMs = Date.now() - installStarted;
   console.log(`PASS  model installed and integrity-verified in ${Math.round(report.installMs / 1000)} s`);
 
-  const cached = await page.evaluate(async () => {
-    const names = await caches.keys();
-    if (!names.includes('transformers-cache')) return { cache: false, files: 0 };
+  // 3. Cache damage: delete one pinned file, reload, re-install (recovery).
+  await page.evaluate(async () => {
     const cache = await caches.open('transformers-cache');
-    return { cache: true, files: (await cache.keys()).length };
+    const keys = await cache.keys();
+    const victim = keys.find((request) => request.url.endsWith('/config.json'));
+    if (victim) await cache.delete(victim);
   });
-  report.cache = cached;
-  if (!cached.cache || cached.files < 3) throw new Error('model files are not in the transformers-cache');
+  await page.reload({ waitUntil: 'networkidle2', timeout: 60000 });
+  await openPanel(page);
+  const damaged = await page.evaluate(() => {
+    const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model'));
+    return { downloadEnabled: Boolean(button && !button.disabled), panel: document.querySelector('.onnx-panel')?.textContent?.slice(0, 160) || '' };
+  });
+  if (!damaged.downloadEnabled) throw new Error(`a damaged cache was still reported as installed: ${damaged.panel}`);
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model') && !element.disabled);
+    if (button instanceof HTMLButtonElement) button.click();
+  });
+  await page.waitForFunction(
+    () => {
+      const text = document.querySelector('.onnx-panel')?.textContent || '';
+      return text.includes('verified (') || text.includes('Model download failed') || text.includes('Integrity check failed');
+    },
+    { timeout: 600000, polling: 1000 },
+  );
+  const recovered = await page.evaluate(() => document.querySelector('.onnx-panel')?.textContent || '');
+  if (!recovered.includes('verified (')) throw new Error('cache recovery failed: ' + recovered.slice(0, 200));
+  report.cacheRecovery = true;
+  console.log('PASS  damaged cache detected and recovered: missing file re-downloaded and integrity verified');
 
-  // On-device mode: the router selects the installed ONNX model.
+  // 4. On-device mode: the router selects the installed ONNX model.
   await page.select('.studio-ai-controls select', 'On-device');
   await page.evaluate(() => {
     const checkbox = document.querySelector('.studio-ai-consent input');

@@ -21,6 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - model: onnx-community/Qwen3.5-0.8B-ONNX
+            prompts: ml,en
+            label: qwen3.5-0.8b
           - model: onnx-community/Qwen3-1.7B-ONNX
             prompts: ml
             label: qwen3-1.7b

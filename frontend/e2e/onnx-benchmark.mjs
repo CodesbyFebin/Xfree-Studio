@@ -224,14 +224,16 @@ try {
   const damage = await page.evaluate(async (modelId) => {
     const cache = await caches.open('transformers-cache');
     const keys = (await cache.keys()).filter((request) => request.url.includes(modelId));
-    const victim = keys.find((request) => request.url.endsWith('/config.json'));
-    if (victim) await cache.delete(victim);
+    // The cache can hold more than one entry for a file name (a pinned
+    // resolve/<revision>/… copy and a resolve/main/… copy): delete them all.
+    const victims = keys.filter((request) => request.url.endsWith('/config.json'));
+    for (const victim of victims) await cache.delete(victim);
     const after = (await cache.keys()).filter((request) => request.url.includes(modelId));
-    return { keysBefore: keys.length, deleted: victim ? victim.url : null, keysAfter: after.length, stillHasConfig: after.some((request) => request.url.endsWith('/config.json')) };
+    return { keysBefore: keys.length, deleted: victims.map((victim) => victim.url), keysAfter: after.length, stillHasConfig: after.some((request) => request.url.endsWith('/config.json')) };
   }, MODEL_ID);
   report.cacheDamage = damage;
-  console.log(`cache damage: deleted ${damage.deleted} (keys ${damage.keysBefore} -> ${damage.keysAfter})`);
-  if (!damage.deleted) throw new Error('no cached config.json was found to delete');
+  console.log(`cache damage: deleted ${damage.deleted.length} config.json entr${damage.deleted.length === 1 ? 'y' : 'ies'} (keys ${damage.keysBefore} -> ${damage.keysAfter})`);
+  if (!damage.deleted.length) throw new Error('no cached config.json was found to delete');
   await page.reload({ waitUntil: 'networkidle2', timeout: 60000 });
   await openPanel(page);
   const damageReady = await page.waitForFunction(() => {

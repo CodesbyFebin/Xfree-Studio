@@ -208,11 +208,6 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
         "sha256": "5dcac2c1306b11d1e18ec4c024a174bded2ca3178ce87b0aa590711696407f3d"
       },
       {
-        "path": "chat_template.jinja",
-        "size": 7755,
-        "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
-      },
-      {
         "path": "processor_config.json",
         "size": 1300,
         "sha256": "14932921ca485d458a04dafd8069fbb0a4505622a48208d19ed247115801385b"

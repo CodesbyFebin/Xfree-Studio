@@ -284,10 +284,21 @@ export async function installModel(options: InstallOptions = {}): Promise<Instal
   if (!device || !eligibility.eligible) throw new Error(eligibility.reason ?? 'ONNX local inference is not available in this browser.');
   setInstallFlag(modelId, 'in-progress');
   try {
-    await callWorker(
-      { type: 'install', modelId, revision: spec.revision, dtype: spec.dtype, device },
-      { onProgress: options.onProgress },
-    );
+    try {
+      await callWorker(
+        { type: 'install', modelId, revision: spec.revision, dtype: spec.dtype, device },
+        { onProgress: options.onProgress },
+      );
+    } catch (error) {
+      // A WebGPU adapter can exist and still fail to create a session (software
+      // adapters, driver limits): retry once on the CPU backend.
+      if (device !== 'webgpu') throw error;
+      await callWorker({ type: 'dispose', modelId }).catch(() => undefined);
+      await callWorker(
+        { type: 'install', modelId, revision: spec.revision, dtype: spec.dtype, device: 'wasm' },
+        { onProgress: options.onProgress },
+      );
+    }
     const integrity = await verifyModelIntegrity(modelId);
     if (!integrity.ok) {
       await deleteModel(modelId);

@@ -93,7 +93,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          # The Capacitor 9 CLI requires Node >= 24.
+          node-version: '24'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -121,8 +122,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          # The Capacitor 9 CLI requires Node >= 24.
+          node-version: '24'
       - run: npm ci
+      # The lockfile was generated on Linux and does not carry Rollup's darwin
+      # binary; add it for this runner (npm optional-dependency issue).
+      - run: npm install --no-save @rollup/rollup-darwin-arm64@$(node -p "require('rollup/package.json').version")
       - run: npm run build
       - run: npx cap sync ios
       - name: Build unsigned iOS simulator app
@@ -131,3 +136,26 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+  onnx-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:onnx-benchmark
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: onnx-benchmark
+          path: frontend/e2e/onnx-benchmark.json
+          if-no-files-found: warn

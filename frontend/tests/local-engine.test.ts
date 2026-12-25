@@ -72,3 +72,15 @@ test('generateLocalBrief runs on-device, applies the language instruction and cl
 test('a missing Prompt API is reported as a blocked local engine, not a crash', async () => {
   await assert.rejects(() => generateLocalBrief({ idea: 'x', scope: {} }), /BLOCKED: the built-in LanguageModel/);
 });
+
+test('auto picks an installed ONNX model after the Prompt API and never a model that still needs downloading', () => {
+  const firebase = firebaseOnDeviceStatus();
+  const chromeMissing = { id: 'chrome-prompt-api' as const, state: 'unavailable' as const, detail: '' };
+  const onnxInstalled = { id: 'onnx-wasm' as const, state: 'available' as const, detail: '' };
+  const onnxDownloadable = { id: 'onnx-wasm' as const, state: 'downloadable' as const, detail: '' };
+  const onnxWebgpu = { id: 'onnx-webgpu' as const, state: 'available' as const, detail: '' };
+  assert.equal(pickLocalEngine([chromeMissing, onnxWebgpu, onnxInstalled, firebase], 'auto'), 'onnx-webgpu');
+  assert.equal(pickLocalEngine([chromeMissing, { ...onnxWebgpu, state: 'unavailable' as const }, onnxInstalled, firebase], 'auto'), 'onnx-wasm');
+  assert.equal(pickLocalEngine([chromeMissing, onnxDownloadable, firebase], 'auto'), 'firebase-on-device');
+  assert.equal(pickLocalEngine([chromeMissing, onnxDownloadable, firebase], 'onnx-wasm'), null);
+});

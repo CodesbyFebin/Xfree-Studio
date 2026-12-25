@@ -18,7 +18,8 @@ export type AutomaticFallbackEvent = { label: 'Automatic Fallback'; reason: stri
 export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace; automaticFallback?: AutomaticFallbackEvent };
 import { assertCloudConsent, route, type RoutingTrace, type PrivacyLabel } from './privacy';
 import { routeLanguage, type LanguageRouting } from './language';
-import { firebaseOnDeviceStatus, generateLocalBrief, pickLocalEngine, probeChromePromptApi, type LocalEngineStatus } from './localEngine';
+import { firebaseOnDeviceStatus, generateLocalBrief, pickLocalEngine, probeChromePromptApi, probeOnnxEngines, type LocalEngineStatus } from './localEngine';
+import { generateOnnxBrief } from './onnxEngine';
 
 export const currentCloudModel = () => configuredCloudModel();
 
@@ -254,7 +255,7 @@ ${idea.trim().slice(0, 3000)}`;
  * Firebase on-device path (whose state is known only when a request runs).
  */
 export async function probeLocalEngines(): Promise<LocalEngineStatus[]> {
-  return [await probeChromePromptApi(), firebaseOnDeviceStatus()];
+  return [await probeChromePromptApi(), ...(await probeOnnxEngines()), firebaseOnDeviceStatus()];
 }
 
 /**
@@ -270,7 +271,7 @@ export async function generateBuildBriefOnDevice(
 ): Promise<BuildBrief> {
   const trace = route(idea, label, 'On-device');
   const language = routeLanguage(idea);
-  const engine = pickLocalEngine([await probeChromePromptApi(), firebaseOnDeviceStatus()], 'auto');
+  const engine = pickLocalEngine([await probeChromePromptApi(), ...(await probeOnnxEngines()), firebaseOnDeviceStatus()], 'auto');
   if (engine === 'chrome-prompt-api') {
     const started = performance.now();
     const local = await generateLocalBrief({
@@ -283,6 +284,19 @@ export async function generateBuildBriefOnDevice(
       text: local.text,
       source: 'on_device',
       trace: { ...trace, language: language.tag, source: 'on_device', latencyMs: Math.round(performance.now() - started) },
+    };
+  }
+  if (engine === 'onnx-webgpu' || engine === 'onnx-wasm') {
+    // ONNX model installed in this browser: run it locally, never the cloud.
+    const local = await generateOnnxBrief({
+      idea,
+      instruction: language.instruction,
+      device: engine === 'onnx-webgpu' ? 'webgpu' : 'wasm',
+    });
+    return {
+      text: local.text,
+      source: 'on_device',
+      trace: { ...trace, language: language.tag, source: 'on_device', latencyMs: local.latencyMs },
     };
   }
   return generateBuildBrief(idea, 'On-device', onModelProgress, label);

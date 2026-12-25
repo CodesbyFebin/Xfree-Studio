@@ -21,6 +21,10 @@ export const BUILD_ID_PLACEHOLDER = '__XFREE_BUILD_ID__';
 export function isPrecacheFile(relativePath) {
   const file = relativePath.split(path.sep).join('/');
   if (file === 'sw.js') return false;
+  // ONNX Runtime WASM (up to 40 MB) is cached on first use by the runtime
+  // cache instead of being downloaded for every visitor at install time.
+  if (file.endsWith('.wasm')) return false;
+  if (file.startsWith('ort/')) return false;
   if (file.endsWith('.html')) return true;
   if (file.startsWith('assets/')) return true;
   if (file.startsWith('icons/')) return true;

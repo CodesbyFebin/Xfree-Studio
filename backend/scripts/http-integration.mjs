@@ -160,25 +160,31 @@ try {
     assert.equal(a2a.status, 501);
   });
 
-  await check('the per-token rate limit answers 429 with Retry-After after 120 requests', async () => {
-    // Use the previous token so the budget starts fresh for this check.
-    for (let i = 0; i < RATE_LIMIT_MAX; i += 1) {
+  await check('the per-token rate limit answers 429 with Retry-After after the 120-request budget', async () => {
+    // The previous token was already used once above, so count what it gets
+    // before the first 429 instead of assuming a fresh 120.
+    let allowed = 0;
+    let limited = null;
+    for (let i = 0; i < RATE_LIMIT_MAX + 10; i += 1) {
       const response = await fetch(`${base}/v1/agents`, { headers: auth(PREVIOUS_TOKEN) });
-      if (response.status !== 200) throw new Error(`request ${i + 1} returned ${response.status}`);
+      if (response.status === 200) { allowed += 1; continue; }
+      limited = response;
+      break;
     }
-    const limited = await fetch(`${base}/v1/agents`, { headers: auth(PREVIOUS_TOKEN) });
+    assert.ok(limited, 'the rate limit never triggered');
     assert.equal(limited.status, 429);
     assert.equal((await limited.json()).error, 'rate_limited');
     assert.equal(limited.headers.get('retry-after'), '60');
+    assert.ok(allowed >= RATE_LIMIT_MAX - 2 && allowed <= RATE_LIMIT_MAX, `allowed ${allowed} requests before the limit`);
     // The other token has its own budget.
     const other = await fetch(`${base}/v1/agents`, { headers: auth(CURRENT_TOKEN) });
     assert.equal(other.status, 200);
   });
 
   await check('the audit log records requests without the raw token', async () => {
-    const log = server.log();
+    const log = server.log().replace(/\u001b\[[0-9;]*m/g, '');
     assert.match(log, /api request/);
-    assert.match(log, /token_id=[0-9a-f]{16}/);
+    assert.match(log, /token_id="?[0-9a-f]{16}"?/);
     assert.match(log, /path=\/v1\/agents/);
     assert.equal(log.includes(CURRENT_TOKEN), false, 'the current token appears in the log');
     assert.equal(log.includes(PREVIOUS_TOKEN), false, 'the previous token appears in the log');

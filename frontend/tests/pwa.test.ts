@@ -66,12 +66,14 @@ test('precache list covers the app shell but not large media or the worker itsel
     'sw.js',
     'x-logo-cutout.png',
     'sitemap.xml',
+    'assets/ort-wasm-simd-threaded.asyncify-X.wasm',
+    'ort/ort-wasm-simd-threaded.wasm',
   ];
   const urls = precacheUrlsFor(files);
   for (const expected of ['/', '/index.html', '/studio', '/features/hybrid-ai', '/assets/index-abc123.js', '/assets/index-def456.css', '/icons/icon-192.png', '/manifest.webmanifest']) {
     assert.ok(urls.includes(expected), `${expected} should be precached`);
   }
-  for (const excluded of ['/sw.js', '/x-logo-cutout.png', '/sitemap.xml']) {
+  for (const excluded of ['/sw.js', '/x-logo-cutout.png', '/sitemap.xml', '/assets/ort-wasm-simd-threaded.asyncify-X.wasm', '/ort/ort-wasm-simd-threaded.wasm']) {
     assert.ok(!urls.includes(excluded), `${excluded} should not be precached`);
   }
   assert.equal(isPrecacheFile('sw.js'), false);

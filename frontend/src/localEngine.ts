@@ -10,7 +10,9 @@
 // on-device path is used instead. Whether a device really runs the model is
 // verified only by a successful `prompt()` call.
 
-export type LocalEngineId = 'chrome-prompt-api' | 'firebase-on-device';
+import { DEFAULT_ONNX_MODEL, modelInstalled, onnxCapability } from './onnxEngine';
+
+export type LocalEngineId = 'chrome-prompt-api' | 'onnx-webgpu' | 'onnx-wasm' | 'firebase-on-device';
 export type LocalEngineState = 'available' | 'downloadable' | 'downloading' | 'unavailable' | 'unknown';
 export type LocalEngineStatus = { id: LocalEngineId; state: LocalEngineState; detail: string };
 
@@ -65,6 +67,29 @@ export function firebaseOnDeviceStatus(): LocalEngineStatus {
   return { id: 'firebase-on-device', state: 'unknown', detail: 'Firebase AI Logic prepares Gemini Nano when a request runs.' };
 }
 
+/**
+ * ONNX Runtime Web engines (Transformers.js). The model is a separate,
+ * explicitly downloaded file: `downloadable` means the browser could run it
+ * but the model is not cached yet, so it is never selected automatically.
+ */
+export async function probeOnnxEngines(modelId: string = DEFAULT_ONNX_MODEL): Promise<LocalEngineStatus[]> {
+  const capability = onnxCapability();
+  if (!capability.wasm) {
+    return [
+      { id: 'onnx-webgpu', state: 'unavailable', detail: 'WebAssembly is not available in this browser.' },
+      { id: 'onnx-wasm', state: 'unavailable', detail: 'WebAssembly is not available in this browser.' },
+    ];
+  }
+  const installed = await modelInstalled(modelId);
+  const detail = installed ? 'Model is cached on this device.' : 'Model is not downloaded yet; it needs explicit approval to download.';
+  return [
+    capability.webgpu
+      ? { id: 'onnx-webgpu', state: installed ? 'available' : 'downloadable', detail: `${detail} WebGPU backend.` }
+      : { id: 'onnx-webgpu', state: 'unavailable', detail: 'This browser does not expose navigator.gpu.' },
+    { id: 'onnx-wasm', state: installed ? 'available' : 'downloadable', detail: `${detail} WASM CPU backend.` },
+  ];
+}
+
 export type LocalEnginePreference = 'auto' | LocalEngineId;
 
 /**
@@ -76,11 +101,15 @@ export function pickLocalEngine(statuses: LocalEngineStatus[], preference: Local
   const usable = (id: LocalEngineId) => {
     const status = statuses.find((item) => item.id === id);
     if (!status) return false;
-    return status.state === 'available' || status.state === 'downloadable' || status.state === 'downloading'
-      || (id === 'firebase-on-device' && status.state === 'unknown');
+    // An ONNX model is only selected once it has been installed (available).
+    if (id === 'onnx-webgpu' || id === 'onnx-wasm') return status.state === 'available';
+    if (id === 'firebase-on-device') return status.state === 'unknown';
+    return status.state === 'available' || status.state === 'downloadable' || status.state === 'downloading';
   };
   if (preference !== 'auto') return usable(preference) ? preference : null;
   if (usable('chrome-prompt-api')) return 'chrome-prompt-api';
+  if (usable('onnx-webgpu')) return 'onnx-webgpu';
+  if (usable('onnx-wasm')) return 'onnx-wasm';
   return usable('firebase-on-device') ? 'firebase-on-device' : null;
 }
 

@@ -221,19 +221,25 @@ try {
   console.log(`PASS  model installed and integrity-verified in ${Math.round(report.installMs / 1000)} s`);
 
   // 3. Cache damage: delete one pinned file, reload, re-install (recovery).
-  await page.evaluate(async () => {
+  const damage = await page.evaluate(async (modelId) => {
     const cache = await caches.open('transformers-cache');
-    const keys = await cache.keys();
+    const keys = (await cache.keys()).filter((request) => request.url.includes(modelId));
     const victim = keys.find((request) => request.url.endsWith('/config.json'));
     if (victim) await cache.delete(victim);
-  });
+    const after = (await cache.keys()).filter((request) => request.url.includes(modelId));
+    return { keysBefore: keys.length, deleted: victim ? victim.url : null, keysAfter: after.length, stillHasConfig: after.some((request) => request.url.endsWith('/config.json')) };
+  }, MODEL_ID);
+  report.cacheDamage = damage;
+  console.log(`cache damage: deleted ${damage.deleted} (keys ${damage.keysBefore} -> ${damage.keysAfter})`);
+  if (!damage.deleted) throw new Error('no cached config.json was found to delete');
   await page.reload({ waitUntil: 'networkidle2', timeout: 60000 });
   await openPanel(page);
-  const damaged = await page.evaluate(() => {
+  const damageReady = await page.waitForFunction(() => {
     const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model'));
-    return { downloadEnabled: Boolean(button && !button.disabled), panel: document.querySelector('.onnx-panel')?.textContent?.slice(0, 160) || '' };
-  });
-  if (!damaged.downloadEnabled) throw new Error(`a damaged cache was still reported as installed: ${damaged.panel}`);
+    return Boolean(button && !button.disabled);
+  }, { timeout: 30000 }).then(() => true).catch(() => false);
+  const damaged = await page.evaluate(() => ({ panel: document.querySelector('.onnx-panel')?.textContent?.slice(0, 200) || '' }));
+  if (!damageReady) throw new Error(`a damaged cache was still reported as installed: ${damaged.panel}`);
   await page.evaluate(() => {
     const button = [...document.querySelectorAll('.onnx-panel button')].find((element) => (element.textContent || '').includes('Download model') && !element.disabled);
     if (button instanceof HTMLButtonElement) button.click();

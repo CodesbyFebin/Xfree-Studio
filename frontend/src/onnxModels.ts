@@ -208,6 +208,46 @@ export const ONNX_MODELS: OnnxModelSpec[] = [
         "sha256": "5dcac2c1306b11d1e18ec4c024a174bded2ca3178ce87b0aa590711696407f3d"
       }
     ]
+  },
+  {
+    "id": "onnx-community/Qwen2.5-1.5B-Instruct",
+    "revision": "d54957e3af1be04546436e874a60fe386041b244",
+    "label": "Qwen2.5 1.5B Instruct (q4f16)",
+    "family": "Qwen2.5",
+    "role": "Malayalam quality candidate",
+    "approxSizeMb": 1172,
+    "dtype": "q4f16",
+    "license": "Apache-2.0",
+    "licenseUrl": "https://huggingface.co/onnx-community/Qwen2.5-1.5B-Instruct/blob/d54957e3af1be04546436e874a60fe386041b244/README.md",
+    "contextTokens": 32768,
+    "thinkingToggle": false,
+    "files": [
+      {
+        "path": "onnx/model_q4f16.onnx",
+        "size": 1221878940,
+        "sha256": "19dec9f63488016185ba997d5e4492b5ac5b4f7ef1abb45243a91de958838dcd"
+      },
+      {
+        "path": "config.json",
+        "size": 809,
+        "sha256": "215eb99c4955b0c42ea9f6e0980d922c228950c5dbc09bde6dc451fbba4d21f3"
+      },
+      {
+        "path": "generation_config.json",
+        "size": 242,
+        "sha256": "f7e7ce458658b2d40d9eb213b91b77a8bf698845ab89360976722d7ac46928a3"
+      },
+      {
+        "path": "tokenizer.json",
+        "size": 7031673,
+        "sha256": "a8506e7111b80c6d8635951a02eab0f4e1a8e4e5772da83846579e97b16f61bf"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "size": 7849,
+        "sha256": "6a14243f0ae04884e597b3f032c05e15de9f417318fdcac24ab4e2680e691430"
+      }
+    ]
   }
 ];
 

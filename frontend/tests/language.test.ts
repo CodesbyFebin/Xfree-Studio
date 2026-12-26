@@ -41,3 +41,14 @@ test('a non-English prompt declares its language and asks for an answer in it', 
   assert.match(routing.instruction, /Malayalam/);
   assert.match(routing.instruction, /Keep code, file paths and identifiers in English/);
 });
+
+
+test('the non-English instruction is repeated in the target language', () => {
+  const ml = routeLanguage('ഒരു ചെറിയ നോട്ട്സ് ആപ്പ് വേണം');
+  assert.equal(ml.tag, 'ml');
+  assert.match(ml.instruction, /Malayalam \(ml\)/);
+  assert.match(ml.instruction, /മലയാളത്തിൽ/);
+  const hi = routeLanguage('मुझे एक नोट्स ऐप बनाना है');
+  assert.match(hi.instruction, /हिंदी/);
+  assert.equal(routeLanguage('Build a notes app').instruction, '');
+});

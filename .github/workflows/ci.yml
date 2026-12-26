@@ -11,7 +11,7 @@ on:
       onnx_prompts:
         description: 'Comma-separated prompt set: en,ml,offline'
         required: false
-        default: 'en,ml,offline'
+        default: 'en,ml,offline,restart'
 
 jobs:
   rust:
@@ -173,7 +173,7 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
           ONNX_MODEL: ${{ inputs.onnx_model || 'onnx-community/Qwen2.5-0.5B-Instruct' }}
-          ONNX_PROMPTS: ${{ inputs.onnx_prompts || 'en,ml,offline' }}
+          ONNX_PROMPTS: ${{ inputs.onnx_prompts || 'en,ml,offline,restart' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

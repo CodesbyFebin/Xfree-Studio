@@ -18,6 +18,7 @@
 
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -27,7 +28,7 @@ const dist = path.join(root, 'dist');
 if (!fs.existsSync(path.join(dist, 'index.html'))) { console.error('dist/ is missing. Run "npm run build" first.'); process.exit(1); }
 
 const MODEL_ID = process.env.ONNX_MODEL || 'onnx-community/Qwen2.5-0.5B-Instruct';
-const PROMPTS = (process.env.ONNX_PROMPTS || 'en,ml,offline').split(',').map((item) => item.trim()).filter(Boolean);
+const PROMPTS = (process.env.ONNX_PROMPTS || 'en,ml,offline,restart').split(',').map((item) => item.trim()).filter(Boolean);
 
 const CHROME_CANDIDATES = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/local/bin/chromium'].filter(Boolean);
 const executablePath = CHROME_CANDIDATES.find((candidate) => fs.existsSync(candidate));
@@ -51,10 +52,14 @@ const base = `http://127.0.0.1:${server.address().port}`;
 
 // Software WebGPU flags: on a runner without a GPU this may still expose an
 // adapter (SwiftShader). If not, the router falls back to the WASM backend.
-const browser = await puppeteer.launch({
-  executablePath, headless: true, protocolTimeout: 1800000,
+// A persistent profile directory is used so the browser can be restarted and
+// the cached model + service worker must still work afterwards.
+const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfree-onnx-profile-'));
+const launchBrowser = () => puppeteer.launch({
+  executablePath, headless: true, protocolTimeout: 1800000, userDataDir: profileDir,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+let browser = await launchBrowser();
 const report = { startedAt: new Date().toISOString(), base, model: MODEL_ID, prompts: PROMPTS, results: [], ok: false };
 const diagnostics = { console: [], pageErrors: [], failedRequests: [], crashed: false };
 const requestedUrls = [];
@@ -161,14 +166,18 @@ async function runPrompt(page, label, prompt, { timeout = 900000 } = {}) {
   return entry;
 }
 
-try {
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 900 });
+function attach(page) {
   page.on('console', (message) => { if (diagnostics.console.length < 80) diagnostics.console.push(`${message.type()}: ${message.text().slice(0, 300)}`); });
   page.on('pageerror', (error) => { if (diagnostics.pageErrors.length < 20) diagnostics.pageErrors.push(String(error).slice(0, 400)); });
   page.on('requestfailed', (request) => { if (diagnostics.failedRequests.length < 20) diagnostics.failedRequests.push(`${request.url().slice(0, 160)} ${request.failure()?.errorText || ''}`); });
   page.on('request', (request) => { requestedUrls.push(request.url()); });
   page.on('error', (error) => { diagnostics.crashed = true; diagnostics.pageErrors.push(`CRASH: ${String(error).slice(0, 400)}`); });
+}
+
+try {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 900 });
+  attach(page);
 
   await page.goto(`${base}/studio`, { waitUntil: 'networkidle2', timeout: 60000 });
   report.webgpuAdapter = await page.evaluate(async () => {
@@ -274,6 +283,22 @@ try {
     await page.setOfflineMode(true);
     await runPrompt(page, 'english prompt while offline (cached model)', 'Sketch a tiny habit tracker with streaks.');
     await page.setOfflineMode(false);
+  }
+
+  if (PROMPTS.includes('restart')) {
+    // Restart the browser with the same profile, go offline, and prove the
+    // cached model still answers (service worker + Cache API persisted).
+    await browser.close();
+    browser = await launchBrowser();
+    const restarted = await browser.newPage();
+    await restarted.setViewport({ width: 1280, height: 900 });
+    attach(restarted);
+    await restarted.setOfflineMode(true);
+    await restarted.goto(`${base}/studio`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await openPanel(restarted);
+    await restarted.select('.studio-ai-controls select', 'On-device');
+    await runPrompt(restarted, 'english prompt after a browser restart (offline, cached model)', 'Outline a tiny budget tracker with two categories.');
+    report.restartOffline = true;
   }
 
   const malayalam = report.results.find((entry) => entry.language === 'ml');

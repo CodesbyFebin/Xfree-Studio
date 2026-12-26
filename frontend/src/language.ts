@@ -41,6 +41,12 @@ const NAMES: Record<LanguageTag, string> = {
   bn: 'Bengali', gu: 'Gujarati', mr: 'Marathi', pa: 'Punjabi', or: 'Odia', ur: 'Urdu',
 };
 
+/** A short instruction in the target language itself; small models follow it better. */
+const NATIVE_INSTRUCTION: Partial<Record<LanguageTag, string>> = {
+  ml: 'മുഴുവൻ ഉത്തരവും മലയാളത്തിൽ എഴുതുക. ഇംഗ്ലീഷിൽ എഴുതരുത്.',
+  hi: 'पूरा उत्तर हिंदी में लिखें। अंग्रेज़ी में न लिखें।',
+};
+
 /** Count letters of each supported script and return the dominant one. */
 export function detectLanguage(text: string): LanguageTag {
   const input = text || '';
@@ -64,6 +70,6 @@ export function routeLanguage(text: string): LanguageRouting {
     tag,
     name,
     deviceLanguages: [tag, 'en'],
-    instruction: `Write the entire response in ${name} (${tag}). Keep code, file paths and identifiers in English.`,
+    instruction: `Write the entire response in ${name} (${tag}). ${NATIVE_INSTRUCTION[tag] ? `${NATIVE_INSTRUCTION[tag]} ` : ''}Keep code, file paths and identifiers in English.`,
   };
 }

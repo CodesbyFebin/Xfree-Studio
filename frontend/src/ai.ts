@@ -17,6 +17,9 @@ export type InferenceSource = 'on_device' | 'in_cloud';
 export type AutomaticFallbackEvent = { label: 'Automatic Fallback'; reason: string; source: 'in_cloud' };
 export type BuildBrief = { text: string; source: InferenceSource; trace: RoutingTrace; automaticFallback?: AutomaticFallbackEvent };
 import { assertCloudConsent, route, type RoutingTrace, type PrivacyLabel } from './privacy';
+import { routeLanguage, type LanguageRouting } from './language';
+import { firebaseOnDeviceStatus, generateLocalBrief, installedOnnxModel, pickLocalEngine, probeChromePromptApi, probeOnnxEngines, type LocalEngineStatus } from './localEngine';
+import { generateOnnxBrief } from './onnxEngine';
 
 export const currentCloudModel = () => configuredCloudModel();
 
@@ -35,7 +38,7 @@ const modeByChoice = {
   Cloud: InferenceMode.ONLY_IN_CLOUD,
 } as const;
 
-function createModel(choice: AIChoice, generationConfig?: GenerationConfig) {
+function createModel(choice: AIChoice, generationConfig?: GenerationConfig, language: LanguageRouting = routeLanguage('')) {
   if (!ai) throw new Error('Add the Firebase web config and App Check site key to enable AI.');
   if (choice === 'Cloud' && !cloudAIEnabled()) throw new Error('Cloud AI is paused by the Remote Config policy.');
   return getGenerativeModel(ai, {
@@ -46,8 +49,9 @@ function createModel(choice: AIChoice, generationConfig?: GenerationConfig) {
     },
     onDeviceParams: {
       createOptions: {
-        expectedInputs: [{ type: 'text', languages: ['en'] }],
-        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+        // Declare the prompt's language to the on-device model, English as fallback.
+        expectedInputs: [{ type: 'text', languages: language.deviceLanguages }],
+        expectedOutputs: [{ type: 'text', languages: language.deviceLanguages }],
         initialPrompts: [{
           role: 'system',
           content: [{
@@ -123,12 +127,13 @@ export async function generateAIStarter(
   if (choice === 'Cloud' && !policyAllowsCloud) throw new Error('Cloud AI is paused by the Remote Config policy.');
   if (choice === 'Hybrid' && !policyAllowsCloud) trace = { ...trace, cloudAllowed: false, mode: 'ONLY_ON_DEVICE' };
   const effective = trace.cloudAllowed ? choice : 'On-device';
+  const language = routeLanguage(normalized);
   const model = createModel(effective, {
     maxOutputTokens: 7000,
     temperature: 0.25,
     responseMimeType: 'application/json',
     responseSchema: starterResponseSchema,
-  });
+  }, language);
   const started = performance.now();
   if (effective !== 'Cloud') {
     const preparation = model.initializeDeviceModel();
@@ -137,7 +142,7 @@ export async function generateAIStarter(
     } else void preparation.catch(() => undefined);
   }
   const result = await model.generateContent(
-    `Generate a small, accessible, static web starter project. Return exactly valid JSON matching {"files":[{"path":"index.html","content":"..."},{"path":"style.css","content":"..."},{"path":"app.js","content":"..."}]}. Include an engaging page, responsive styling and a small working interaction. Use only inline local logic and no external libraries, network requests, credentials, forms, eval, or dynamic imports. You may add manifest.webmanifest and service-worker.js for an installable offline starter, but do not claim it has been installed. Keep each file under 15 KB. User idea: ${normalized.slice(0, 1600)}`,
+    `Generate a small, accessible, static web starter project. Return exactly valid JSON matching {"files":[{"path":"index.html","content":"..."},{"path":"style.css","content":"..."},{"path":"app.js","content":"..."}]}. Include an engaging page, responsive styling and a small working interaction. Use only inline local logic and no external libraries, network requests, credentials, forms, eval, or dynamic imports. You may add manifest.webmanifest and service-worker.js for an installable offline starter, but do not claim it has been installed. Keep each file under 15 KB.${language.instruction ? ' ' + language.instruction : ''} User idea: ${normalized.slice(0, 1600)}`,
   );
   const text = result.response.text().trim();
   const source = result.response.inferenceSource;
@@ -148,7 +153,7 @@ export async function generateAIStarter(
   return {
     project: validateGeneratedProject(normalized, parsed),
     source,
-    trace: { ...trace, source, latencyMs: Math.round(performance.now() - started) },
+    trace: { ...trace, language: language.tag, source, latencyMs: Math.round(performance.now() - started) },
   };
 }
 
@@ -192,10 +197,11 @@ export async function generateBuildBrief(
   if (choice === 'Cloud' && !policyAllowsCloud) throw new Error('Cloud AI is paused by the Remote Config policy.');
   if (choice === 'Hybrid' && !policyAllowsCloud) trace = { ...trace, cloudAllowed: false, mode: 'ONLY_ON_DEVICE' };
   const effective = trace.cloudAllowed ? choice : 'On-device';
-  const model = createModel(effective);
+  const language = routeLanguage(idea);
+  const model = createModel(effective, undefined, language);
   const started = performance.now();
 
-  const request = `You are X, a practical product and software studio partner. Turn this rough idea into a clear, achievable project brief for a real audience. Include one primary user problem, a small first release, a testable success signal, and concrete next steps. Never claim to have created or run files. Return plain text with headings: Outcome, MVP, Build sequence, Risks. Keep it concise.
+  const request = `You are X, a practical product and software studio partner. Turn this rough idea into a clear, achievable project brief for a real audience. Include one primary user problem, a small first release, a testable success signal, and concrete next steps. Never claim to have created or run files. Return plain text with headings: Outcome, MVP, Build sequence, Risks. Keep it concise.${language.instruction ? '\n\n' + language.instruction : ''}
 
 Idea:
 ${idea.trim().slice(0, 3000)}`;
@@ -217,7 +223,7 @@ ${idea.trim().slice(0, 3000)}`;
       } catch (error) {
         if (!canFallback) throw error;
         announceFallback('Gemini Nano was unavailable during preparation; retrying with Firebase AI Logic cloud.');
-        result = await createModel('Cloud').generateContent(request);
+        result = await createModel('Cloud', undefined, language).generateContent(request);
       }
     }
   }
@@ -228,7 +234,7 @@ ${idea.trim().slice(0, 3000)}`;
     } catch (error) {
       if (!canFallback || !isLocalModelFailure(error)) throw error;
       announceFallback('Gemini Nano reported a local-model error; retrying with Firebase AI Logic cloud.');
-      result = await createModel('Cloud').generateContent(request);
+      result = await createModel('Cloud', undefined, language).generateContent(request);
     }
   }
   const text = result.response.text().trim();
@@ -241,5 +247,71 @@ ${idea.trim().slice(0, 3000)}`;
   if (!automaticFallback && canFallback && source === 'in_cloud') {
     announceFallback('Firebase AI Logic reported an in-cloud response for Hybrid mode.');
   }
-  return { text, source, trace: { ...trace, source, latencyMs: Math.round(performance.now() - started) }, automaticFallback };
+  return { text, source, trace: { ...trace, language: language.tag, source, latencyMs: Math.round(performance.now() - started) }, automaticFallback };
+}
+
+/**
+ * Local engine status for the UI: the direct Chrome Prompt API probe and the
+ * Firebase on-device path (whose state is known only when a request runs).
+ */
+export async function probeLocalEngines(): Promise<LocalEngineStatus[]> {
+  return [await probeChromePromptApi(), ...(await probeOnnxEngines()), firebaseOnDeviceStatus()];
+}
+
+/**
+ * On-device-only build brief using the first usable local engine: the direct
+ * Chrome Prompt API when the browser exposes it, otherwise the Firebase AI
+ * Logic on-device path. No cloud request can happen here — the trace is
+ * forced to LOCAL_ONLY regardless of the caller's label.
+ */
+export type OnDeviceStreamOptions = { onToken?: (chunk: string) => void; signal?: AbortSignal };
+
+export async function generateBuildBriefOnDevice(
+  idea: string,
+  onModelProgress?: (progress: number) => void,
+  label: PrivacyLabel = 'LOCAL_ONLY',
+  stream: OnDeviceStreamOptions = {},
+): Promise<BuildBrief> {
+  const trace = route(idea, label, 'On-device');
+  const language = routeLanguage(idea);
+  const engine = pickLocalEngine([await probeChromePromptApi(), ...(await probeOnnxEngines()), firebaseOnDeviceStatus()], 'auto');
+  if (engine === 'chrome-prompt-api') {
+    const started = performance.now();
+    const local = await generateLocalBrief({
+      idea,
+      instruction: language.instruction,
+      languages: language.deviceLanguages,
+      onProgress: onModelProgress,
+    });
+    return {
+      text: local.text,
+      source: 'on_device',
+      trace: { ...trace, language: language.tag, source: 'on_device', latencyMs: Math.round(performance.now() - started) },
+    };
+  }
+  if (engine === 'onnx-webgpu' || engine === 'onnx-wasm') {
+    // ONNX model installed in this browser: run it locally, never the cloud.
+    const modelId = await installedOnnxModel();
+    if (!modelId) throw new Error('No ONNX model is installed.');
+    const local = await generateOnnxBrief({
+      idea,
+      instruction: language.instruction,
+      modelId,
+      device: engine === 'onnx-webgpu' ? 'webgpu' : 'wasm',
+      onToken: stream.onToken,
+      signal: stream.signal,
+    });
+    return {
+      text: local.text,
+      source: 'on_device',
+      trace: {
+        ...trace,
+        language: language.tag,
+        source: 'on_device',
+        latencyMs: local.latencyMs,
+        metrics: { firstTokenMs: local.firstTokenMs, tokens: local.tokens, device: local.device },
+      },
+    };
+  }
+  return generateBuildBrief(idea, 'On-device', onModelProgress, label);
 }

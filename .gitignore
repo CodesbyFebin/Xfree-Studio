@@ -27,3 +27,8 @@ frontend/google-services.json
 *.db-shm
 *.db-wal
 .DS_Store
+
+# Generated verification reports (run npm run test:a11y / test:perf to regenerate)
+frontend/e2e/a11y-report.json
+frontend/e2e/perf-report.json
+frontend/e2e/onnx-benchmark.json

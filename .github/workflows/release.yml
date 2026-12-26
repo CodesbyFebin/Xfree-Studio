@@ -3,15 +3,59 @@ on:
   push:
     tags:
       - "v*"
+  # Verification mode: run the artifact pipeline (build, SBOM, checksums,
+  # attestation, upload) without creating a release. Runs on PRs that change
+  # this workflow.
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build and attest the artifacts without creating a GitHub release'
+        required: false
+        default: 'true'
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - name: Generate CycloneDX SBOM
+        run: |
+          mkdir -p ../release
+          npx cyclonedx-npm --output-file ../release/sbom.cdx.json --output-format JSON
+      - name: Package the built site and checksums
+        run: |
+          (cd dist && zip -qr ../../release/xfree-studio-dist.zip .)
+          (cd ../release && sha256sum sbom.cdx.json xfree-studio-dist.zip > SHA256SUMS.txt)
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/sbom.cdx.json
+            release/xfree-studio-dist.zip
+            release/SHA256SUMS.txt
+      - name: Upload release artifacts (always)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: release/*
       - name: Create GitHub Release with generated notes
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --generate-notes --verify-tag
+        run: gh release create "${GITHUB_REF_NAME}" ../release/* --generate-notes --verify-tag

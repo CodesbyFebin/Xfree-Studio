@@ -6,6 +6,7 @@ import { useInferenceEngine } from './useInferenceEngine';
 import { route, type RoutingTrace } from './privacy';
 import { firebaseAppCheckReady, firebaseEnabled } from './firebaseConfig';
 import { refreshRemotePolicy } from './remoteConfig';
+import { registerPwa } from './pwa';
 import { checkAppCheckToken, type AppCheckDiagnostic } from './firebaseApp';
 import './style.css';
 import './studio-hud.css';
@@ -209,10 +210,26 @@ function App() {
 }
 function Root() {
   const [path, setPath] = useState(window.location.pathname);
+  const [applyUpdate, setApplyUpdate] = useState<(() => void) | null>(null);
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   useEffect(() => {
     const onPop = () => setPath(window.location.pathname);
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    const pwa = registerPwa((apply) => setApplyUpdate(() => apply));
+    return () => pwa.dispose();
+  }, []);
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
   }, []);
   function navigate(next: string, prompt?: string) {
     const destination = new URL(next, window.location.origin);
@@ -223,9 +240,14 @@ function Root() {
   }
   const normalized = path.replace(/\/+$/, '') || '/';
   const contentPage = getSEOPage(normalized);
-  return normalized === '/studio'
+  const page = normalized === '/studio'
     ? <App />
     : contentPage ? <SeoPageView page={contentPage} />
     : <Landing openStudio={(prompt) => navigate('/studio', prompt)} openTrust={() => navigate('/studio?view=trust')} />;
+  return <>
+    {page}
+    {!online && <div className="pwa-update pwa-offline" role="status">Offline — the workspace shell and saved projects still work. AI inference needs a connection.</div>}
+    {applyUpdate && <div className="pwa-update" role="status"><span>A new version of XFree Studio is ready.</span><button type="button" onClick={applyUpdate}>Reload to update</button></div>}
+  </>;
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><Root/></React.StrictMode>);

@@ -9,6 +9,8 @@ services:
     environment:
       BIND_ADDR: 0.0.0.0:8080
       CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in deploy/.env}
+      # Required: the API refuses to start without a token of at least 24 characters.
+      XFREE_API_TOKEN: ${XFREE_API_TOKEN:?Set XFREE_API_TOKEN in deploy/.env}
       RUST_LOG: info
     expose: ["8080"]
     read_only: true

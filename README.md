@@ -23,11 +23,11 @@ The app requires fresh, explicit consent before each cloud-eligible prompt. With
 
 ## Network and local workspace boundaries
 
-The Studio shell requires a network connection to load. After the page has loaded, deterministic local starter generation, file editing, preview, and JSON export work if the connection drops. A cold offline reload fails because the app shell is not cached by a service worker. This describes local workspace behavior only; AI inference is not claimed to work offline.
+The Studio shell is an installable PWA. After the first online visit, a service worker caches the app shell (HTML, hashed JS/CSS, manifest and icons) in a versioned cache, so a cold reload of `/studio` works with no connection. Deterministic local starter generation, file editing, preview, and JSON export work offline. AI inference does not: a cloud request needs the network and fails while offline, and the app shows an offline notice. The service worker only intercepts same-origin GET requests and never caches Firebase AI Logic, Firestore, App Check or other cross-origin calls, `/v1/`, `/api/`, `/health`, or requests carrying an `Authorization` header. See [docs/PWA.md](docs/PWA.md).
 
 ## Firebase AI Logic at runtime
 
-The web client initializes `getAI`, creates a model with `getGenerativeModel`, and calls `generateContent` in [`frontend/src/ai.ts`](frontend/src/ai.ts). Firebase App Check is required before the AI client initializes. A consent checkbox is reset after each prompt; changing modes does not count as consent. Remote Config provides a cloud kill switch, a starter-generation switch, and a server-published model choice constrained by a client allowlist. Configure its parameters by following [`docs/REMOTE-CONFIG.md`](docs/REMOTE-CONFIG.md); safe in-app defaults apply before a successful fetch or when fetching fails.
+The web client initializes `getAI`, creates a model with `getGenerativeModel`, and calls `generateContent` in [`frontend/src/ai.ts`](frontend/src/ai.ts). Firebase App Check is required before the AI client initializes. A consent checkbox is reset after each prompt; changing modes does not count as consent. Remote Config supplies the cloud policy (cloud allowed or paused), the starter-generation switch, and a server-published model choice constrained by a client allowlist. The client is **fail-closed**: cloud AI starts closed and only opens after a successful fetch confirms `cloud_ai_enabled=true`; a failed or stale fetch closes it again, and the workspace shows the policy state with a Retry policy control. Configure its parameters by following [`docs/REMOTE-CONFIG.md`](docs/REMOTE-CONFIG.md) — with an empty template cloud AI stays closed by design.
 
 ![Illustrative Hybrid, Device, and Cloud inference routes](frontend/public/xfree-studio-inference-routing.png)
 
@@ -35,7 +35,7 @@ The web client initializes `getAI`, creates a model with `getGenerativeModel`, a
 
 The workspace keeps deterministic local templates available and adds a separate Firebase AI Logic starter generator. The cloud response is schema-guided, restricted to a small static-file allowlist, size-checked, and rendered in a sandboxed iframe with a restrictive Content Security Policy. Review AI-generated code before use. The [Manifest V3 side-panel companion](extension/README.md) stores drafts locally and opens the hosted web app for App Check-protected cloud inference; the extension itself does not call Firebase.
 
-Optional Firebase Authentication and Cloud Firestore provide signed-in, owner-scoped project sync. Remote Config is called at startup and supplies client policy/model values; the current published template is empty, so the in-app defaults are active. Firestore rules restrict records to their owner and validate the data shape and size. The Know Your Agent screen is a deterministic concept demo: its sample factors do not verify a live agent or authorize financial actions. App Check attests the app request context; it does not identify an agent.
+Optional Firebase Authentication and Cloud Firestore provide signed-in, owner-scoped project sync. Remote Config is called at startup and supplies client policy/model values; the current published template is empty, so the fail-closed defaults are active and cloud AI stays closed until the parameters are published. Firestore rules restrict records to their owner and validate the data shape and size. The Know Your Agent screen is a deterministic concept demo: its sample factors do not verify a live agent or authorize financial actions. It can issue a signed (ES256) trust receipt for the evaluation and verify it independently — signature, policy recomputation, expiry and replay checks — with the issuer key generated in the browser and self-signed. Generated starters pass an export review: blocking patterns stop the export, and warnings (including any service worker) need explicit approval bound to the exact file content. Projects can also be sealed in an encrypted local vault (AES-256-GCM, PBKDF2-SHA-256, optional expiry). See [docs/RC1-SECURITY.md](docs/RC1-SECURITY.md). App Check attests the app request context; it does not identify an agent.
 
 ## Run locally
 
@@ -59,7 +59,7 @@ Successful build briefs can be reopened from the History panel. The app stores t
 ## Project boundaries
 
 - The AI produces a written project brief. The starter builder uses local templates; it does not claim that Gemini generated or ran those files.
-- On-device Gemini Nano was not demonstrated. The app shell does not cold-load offline; local starter actions work only after the page is loaded and the network drops. Tests with `gemini-3.8-flash` timed out, so the current default is `gemini-3.5-flash-lite`; free-tier quotas apply. Device inference also depends on supported desktop Chrome, browser settings, and a locally available model. See [the Firebase hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
+- On-device Gemini Nano was not demonstrated. After one online visit the app shell cold-loads offline from the service-worker cache, and local starter actions keep working; AI inference still needs a connection. Tests with `gemini-3.8-flash` timed out, so the current default is `gemini-3.5-flash-lite`; free-tier quotas apply. Device inference also depends on supported desktop Chrome, browser settings, and a locally available model. See [the Firebase hybrid web guide](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
 - The separate `backend/` Rust workspace and `deploy/` files are experimental, are not called by the Firebase AI Logic path, and are not part of the Web/Chrome demo.
 - Search metadata and prerendered pages improve crawlability but do not guarantee rankings.
 
@@ -76,7 +76,7 @@ Successful build briefs can be reopened from the History panel. The app stores t
 
 **Does Xfree Studio always run Gemini Nano?** No. Hybrid mode prefers Gemini Nano when available and Firebase AI Logic reports which source answered. Cloud fallback requires per-prompt consent. Successful on-device Gemini Nano inference has not yet been verified for this project.
 
-**Does the app load offline?** No. The app shell needs a network connection on first load. After it is loaded, local starter editing, preview, and export can continue if the connection drops.
+**Does the app load offline?** After the first online visit, yes for the app shell and the local workspace. A service worker caches the shell in a versioned cache, so a cold reload works with no connection and an update prompt appears when a new build is available. AI inference is not available offline. The very first visit still needs a network connection.
 
 **Where is inference history stored?** In the current browser's local storage. It is not sent to Firebase or synced across devices.
 

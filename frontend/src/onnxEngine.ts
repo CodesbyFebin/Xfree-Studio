@@ -286,6 +286,32 @@ export async function recoverInterruptedInstalls(): Promise<string[]> {
   return cleaned;
 }
 
+/**
+ * Transformers.js looks up some metadata (tokenizer_config.json, config.json)
+ * without the pinned revision — the URL falls back to resolve/main. While
+ * online that is a harmless Range request; offline after a restart it fails
+ * with "Failed to fetch" and the pipeline cannot start. Mirror the cached
+ * pinned copy of the small metadata files under the resolve/main URL so the
+ * revision-less lookups are answered from the cache too.
+ */
+async function mirrorMetadataToMain(modelId: string): Promise<void> {
+  const spec = modelSpec(modelId);
+  if (!spec || typeof caches === 'undefined') return;
+  try {
+    const cache = await caches.open(ONNX_CACHE_NAME);
+    const entries = await cache.keys();
+    for (const file of spec.files) {
+      if (file.size > 1_000_000) continue; // metadata-sized files only
+      const pinned = entries.find((request) => request.url.includes(`/${spec.revision}/`) && request.url.endsWith(`/${file.path}`));
+      if (!pinned) continue;
+      const mainUrl = `https://huggingface.co/${spec.id}/resolve/main/${file.path}`;
+      if (await cache.match(mainUrl)) continue;
+      const response = await cache.match(pinned);
+      if (response) await cache.put(mainUrl, response.clone());
+    }
+  } catch { /* best effort */ }
+}
+
 export type InstallOptions = {
   modelId?: string;
   device?: OnnxDevice;
@@ -329,6 +355,7 @@ export async function installModel(options: InstallOptions = {}): Promise<Instal
       throw new Error(`Integrity check failed after download: ${[...integrity.missing, ...integrity.mismatched].join(', ')}`);
     }
     setInstallFlag(modelId, 'complete');
+    await mirrorMetadataToMain(modelId);
     return { modelId, device, integrity };
   } catch (error) {
     await deleteModel(modelId).catch(() => undefined);
